@@ -422,12 +422,15 @@ fringes, are added.
 
 Each named solve retains its full laboratory launch position [m], momentum
 [p/(mc)], section, time, species, energy and numerical diagnostics independently.
-`OUTPUT="orbit.json"` writes exactly that JSON file; there are no text or orbit-CSV
+`OUTPUT="closed_orbits.json"` writes exactly that JSON file; the user chooses
+the name, and there is no default filename. There are no text or orbit-CSV
 sidecars. With `OUTPUT` omitted, COF writes no files. Standalone COF inputs also
 suppress the process timing file; ordinary TRACK output remains unchanged.
 Solver failures stop execution before a result can be consumed. The
 [COF JSON format](../reference/file-formats.qmd#cof-result-json) specifies the
-coordinates, matrix and launch metadata. No filename extension is added. A successful
+versioned species definitions and grouped orbit, solver and optics data. Each
+COF exports one result with a beam-derived ID such as `orbit_beam1`; multiple
+results require distinct output filenames. No filename extension is added. A successful
 solve replaces an existing result using a temporary file in the same directory;
 a failed solve or write leaves the previous result intact. The destination
 directory must allow temporary-file creation and replacement. An explicitly
@@ -470,9 +473,11 @@ The console prints `Full tunes (uncoupled planar)` and the two tunes when
 available, or `Full tunes unavailable` with a diagnostic. Both cases include
 phase-sampling data.
 With `OUTPUT` set, the [COF JSON result](../reference/file-formats.qmd#cof-result-json)
-contains `full_tunes`, `full_tunes_diagnostic`, `phase_samples` and
-`maximum_phase_step_rad`. When full tunes are unavailable, `full_tunes` is `null`;
-the converged orbit and its fractional-mode diagnostics remain available.
+groups these fields under each orbit's `optics.full_tunes`: `status`, `method`,
+`horizontal_radial`, `vertical`, `diagnostic`, `phase_samples` and
+`maximum_phase_step_rad`. When full tunes are unavailable, `status` is
+`unavailable` and the tune values and sampling measurements are `null`; the
+converged orbit and its fractional-mode diagnostics remain available.
 
 Coupled or non-planar transport, unstable or resonant plane maps, and unresolved
 phase sampling can prevent a full-tune result. Inspect the diagnostic and check

@@ -680,9 +680,16 @@ unless (ROOT / "reference/commands.qmd").read.include?("[`COF`]")
 end
 formats_text = (ROOT / "reference/file-formats.qmd").read
 cof_format = formats_text.split("{#cof-result-json}", 2).last.to_s.split("## Checkpoint", 2).first
-%w[converged dt_s energy_MeV coordinates residual matrix eigenvalues stability
-   near_integer fractional_modes relative_energy_drift time_s position_m momentum_mc
-   line species mass_eV charge_e section_origin_m section_rotation_wxyz].each do |key|
+%w[schema schema_version species orbits beam_id cof_id line_id rest_energy_eV charge_e
+   reference.species_id reference.kinetic_energy_MeV section.origin_m
+   section.lab_to_section_quaternion_wxyz section.coordinate_order section.coordinate_units
+   solution.section_coordinates solution.closure_residual solution.launch.frame
+   solution.launch.time_s solution.launch.position_m solution.launch.momentum_mc
+   solver.status solver.method solver.integrator solver.dt_s solver.settings
+   solver.iterations solver.map_evaluations solver.diagnostic optics.one_turn_matrix
+   optics.stability optics.near_integer optics.eigenvalues optics.fractional_modes
+   optics.full_tunes diagnostics.relative_energy_drift diagnostics.return_duration_s
+   diagnostics.path_length_m diagnostics.section_residual_m].each do |key|
   errors += error("COF JSON reference is missing key: #{key}") unless cof_format.include?("`#{key}`")
 end
 
