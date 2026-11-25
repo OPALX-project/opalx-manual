@@ -202,9 +202,13 @@ They are independent of normal particle phase-space output.
 
 The [closed-orbit command](../user-guide/tracking.qmd#opalx-cof-command) writes
 one JSON object when `OUTPUT="orbit.json"` is specified. `OUTPUT` is the exact
-filename: OPALX adds no extension and rejects an existing target or an explicitly
-empty filename. Omitting `OUTPUT` produces no COF result file. Only rank zero
-writes, after successful convergence; there are no text or orbit-CSV sidecars.
+filename: OPALX adds no extension and rejects an explicitly empty filename.
+Omitting `OUTPUT` produces no COF result file. Only rank zero writes, after
+successful convergence. A complete result is written and closed in a unique
+temporary file beside the destination, then replaces the destination atomically.
+A failed solve or write preserves the previous result. The destination directory
+must allow temporary-file creation and replacement. There are no text or
+orbit-CSV sidecars. The JSON fields below are unchanged by this overwrite policy.
 
 Let $u=(x,p_x,y,p_y)$ be the section coordinates and $T(u)$ the directed
 fixed-energy return map. Positions use metres and momenta use mechanical

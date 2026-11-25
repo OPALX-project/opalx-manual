@@ -218,7 +218,7 @@ ic: COF, LINE=MYCYCL, BEAM=BEAM0,
      FDSTEP={1e-5,1e-6,1e-5,1e-6};
 ```
 
-[`OUTPUT` is optional and names one JSON file; an existing file is rejected. Omit it for an in-memory result. See the [complete `COF` attribute table](tracking.qmd#opalx-cof-command) for solver defaults, tolerances, and iteration controls.]{#ug-13-03}
+[`OUTPUT` is optional and names one JSON file; a successful solve replaces an existing result, while a failed solve or write preserves it. Omit it for an in-memory result. See the [complete `COF` attribute table](tracking.qmd#opalx-cof-command) for solver defaults, tolerances, and iteration controls.]{#ug-13-03}
 Use `TRACK, INITIALORBIT=ic` for an orbit-local generated bunch; see
 [the handover rules](tracking.qmd#opalx-initial-orbit).
 
