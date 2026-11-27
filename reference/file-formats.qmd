@@ -212,9 +212,12 @@ beside the destination, then replaces the destination atomically. A failed solve
 or write preserves the previous result. The destination directory must allow
 creation and replacement. There are no text or orbit-CSV sidecars.
 
-An output that resolves to the main input deck or an active `CALL` input file is
-rejected, including relative-path, symbolic-link and hard-link aliases. Existing
-results retain their ordinary read/write/execute permission bits on replacement.
+An output that resolves to the main input deck or any input deck successfully
+opened during the run is rejected, including relative-path, symbolic-link and
+hard-link aliases. `CALL` files remain protected after parsing has finished.
+Existing results retain their group and ordinary read/write/execute permission
+bits on replacement. If the group cannot be preserved, the write fails and the
+previous result remains intact.
 New exports use mode `0666` filtered by the process umask. The temporary file has
 a short independent basename, so a valid long output basename is not extended.
 
