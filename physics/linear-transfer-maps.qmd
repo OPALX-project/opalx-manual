@@ -86,7 +86,8 @@ D_{\mathrm{out},j}=\frac{X^+_{\mathrm{out},j}-X^-_{\mathrm{out},j}}{2},\qquad
 M D_{\mathrm{in}}=D_{\mathrm{out}}.
 $$
 
-A pivoted inversion of the input differences gives the matrix. Centered
+A pivoted LU solve of $M D_{\mathrm{in}}=D_{\mathrm{out}}$ gives the matrix without
+forming the inverse explicitly. Centered
 differences have an $O(\epsilon_j^2)$ truncation error in a differentiable map.
 Reducing `DT` alone cannot remove this error floor.
 
@@ -157,7 +158,28 @@ reference pass this is a same-section return map, not proof of a closed orbit.
 Element attachments can be traversed
 with `OpalBeamline::getLinearTransferMapsInReferenceOrder()`; that traversal
 deduplicates shared segments but does not contain unowned intervals.
-The complete product is available from OrbitThreader's combined-map getter.
+The complete ordered snapshot and combined TPS polynomial are available through
+`OpalBeamline::getTransferMapPass()`; OrbitThreader's combined-map getter also
+provides the matrix.
+
+## First-order TPS representation {#opalx-linear-tps}
+
+The numerical segment maps and their combined map are stored as first-order
+truncated power series (TPS). Their linear coefficients are the finite-difference
+matrices described above, with no affine offset. TPS composition follows the
+reference-path order and includes ownerless intervals, such as field tails;
+a shared overlap segment enters the product once.
+
+This representation retains the six mechanical slope coordinates
+$(x,x',y,y',\zeta,\delta)$ and the entrance/exit reference frames. It does not
+change the ray integrator, Richardson refinement, field-support selection or
+section-crossing rules. First-order TPS storage does not enable higher-order
+particle-map tracking or split-operator space-charge tracking.
+
+For the fixed-energy COF return map, the four-dimensional TPS chart instead uses
+$(x,p_x,y,p_y)$ with mechanical momenta in $p/(mc)$. Its physical Jacobian is
+passed to the existing LAPACK eigenanalysis. The Newton QR solve, stability
+criteria and full-tune trajectory analysis retain their existing definitions.
 
 ## Geometry, fringe support and ring return {#fringe-geometry-ring-return}
 

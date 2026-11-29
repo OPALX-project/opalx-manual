@@ -14,7 +14,7 @@ last-reviewed: "2026-10-15"
 ::: {.feature-opalx}
 
 ```opal
-OPTION, VERSION=10900, PSDUMPFREQ=10, STATDUMPFREQ=1,
+OPTION, PSDUMPFREQ=10, STATDUMPFREQ=1,
         CHECKPOINTFREQ=0, BOUNDPDESTROY=10, QM_MODE=SINGLE;
 ```
 
@@ -25,6 +25,23 @@ separately so parser acceptance is not confused with runtime support.
 The Boolean `INFO` option is distinct from the executable's `--info <level>`
 argument. `INFO` gates a small set of parser messages; the command-line level
 controls the `level1`, `level2`, and more detailed runtime streams.
+
+## Optional input-version check {#opalx-input-version-check}
+
+`OPTION, VERSION` is optional. When omitted, it defaults to the executable's
+major/minor release code, so omission does not trigger the input-version check.
+The code is `major * 10000 + minor * 100`; for example:
+
+```opal
+OPTION, VERSION=10100; // input reviewed for OPALX 1.1
+```
+
+`RUN` stops for a version mismatch only when the supplied code is older than
+the executable's release **and** the input-change registry contains a newer
+entry. It reports those changes so that the input can be updated before its
+version is advanced. An older code with no newer registered changes, an equal
+code, or a future code passes this check. Passing it does not certify that the
+input is valid or compatible with every release.
 
 ## Command-line logging
 
@@ -186,7 +203,7 @@ tolerances, field selection, or the production-particle integrator.
 | `AUTOPHASE` | `6` | [Number of RF phase-search refinements. `0` disables the OrbitThreader phase search, but initialization towards `TRACK.ZSTART` can still phase cavities. Set each cavity's `APVETO=TRUE` when its phase must remain fixed.]{#ug-11-06} |
 | `QM_MODE` | `SINGLE` | `SINGLE` stores one charge and mass per container; `ATTRIBUTES` allocates per-particle `Q` and `M` views. |
 | `AGGRESSIVE_STATE_SYNC` | `FALSE` | MPI-allreduce every shared bunch-state mutation. Intended for diagnosing rank-local state divergence; adds collective overhead. |
-| `VERSION` | `10000` | OPAL input-version code. `RUN` reports incompatible changes when the value predates registered input changes. |
+| `VERSION` | Executable release code | Optional OPALX input-version check; encoded as `major * 10000 + minor * 100`. See [input-version check](#opalx-input-version-check). |
 
 
 
