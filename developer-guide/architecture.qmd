@@ -97,6 +97,32 @@ states to `LinearTransferMapBuilder`. The builder constructs finite-difference
 segment maps with private rays and returns ordered maps plus their combined
 product.
 
+## TPS map storage and lifetime {#opalx-tps-map-storage}
+
+`LinearTransferMap` owns an immutable first-order `tps::Map<double>` and its
+boundary metadata. `TransferMapPass::segments()` is the complete ordered
+sequence, including intervals without a nominal owner; `polynomial()` supplies
+the composed map and `matrix()` its linear coefficients.
+`OpalBeamline::getTransferMapPass()` retains this complete snapshot.
+The element-oriented `getLinearTransferMapsInReferenceOrder()` deduplicates
+shared-owner segments but omits ownerless intervals, so it must not be used to
+reconstruct the complete pass.
+
+Segment identity is scoped to a reference traversal. An attachment's `pass`
+value is its owner's local ordinal, not a turn number. Overlapping owners share
+one segment handle. Publication retains a coherent snapshot; retained handles
+remain valid across recalculation without depending on the latest attachments
+of a shared element occurrence.
+
+Reference positions, times and path lengths retain their compensated low parts.
+For these fields the represented value is the stored high part **minus** its
+correction; do not discard that correction when reconstructing a reference chart.
+
+Polynomial access requires an active IPPL/Kokkos runtime. The normal shutdown
+path calls `releaseTransferMapStorage()` before finalization. Handles and
+metadata may survive release, but subsequent `polynomial()` access throws;
+borrowed polynomial references must not cross release or runtime finalization.
+
 ## Closed Orbit Finder {#closed-orbit-finder}
 
 ```{mermaid}

@@ -53,7 +53,8 @@ environment.
 | Flag | Default | Effect when enabled |
 |---|---:|---|
 | `OPALX_EMBED_BUILD_METADATA` | `OFF` | Embed the build user, machine, and date in `BuildInfo.h`. Leave off to avoid rebuilds caused only by changing metadata. |
-| `OPALX_ENABLE_UNIT_TESTS` | `OFF` | Build the GoogleTest unit-test targets. |
+| `OPALX_ENABLE_UNIT_TESTS` | `OFF` | Build the GoogleTest unit-test targets, including the TPS regression suite. |
+| `OPALX_BUILD_DOCS` | `OFF` | Require Doxygen and provide the `opalx_docs` and focused `tps_docs` API-documentation targets. |
 | `OPALX_ENABLE_EXAMPLES` | `OFF` | Build the example module. |
 | `OPALX_ENABLE_TESTS` | `OFF` | Build integration tests from the test directory. |
 | `OPALX_ENABLE_COVERAGE` | `OFF` | Add coverage instrumentation with a supported GNU or Clang compiler. |
@@ -95,10 +96,39 @@ configure successfully and still fail at link or runtime.
 | `IPPL_GIT_TAG` | `master` | IPPL branch, tag, commit, or release to fetch. A numeric value such as `3.2.0` resolves to `IPPL-3.2.0`. |
 | `Kokkos_VERSION` | `5.2.0` | Kokkos version requested through IPPL. Prefix a tag, branch, or commit with `git.` to request that source revision. |
 | `Heffte_VERSION` | `2.4.0` | heFFTe version requested through IPPL when FFT support is enabled. The same `git.<ref>` form selects a source revision. |
+| `KokkosKernels_VERSION` | `5.2.0` | Dense-kernel dependency used by TPS. Reuse an existing `Kokkos::kokkoskernels` target; otherwise find a compatible installed package or fetch the selected release. Use `git.<ref>` to select a source revision. |
 
 Plain Kokkos and heFFTe versions allow a compatible installed package of that
 version or newer. Pin a source revision only for reproducible testing or when a
 specific upstream fix is required.
+
+## TPS library, tests and API documentation {#opalx-tps-build}
+
+OPALX builds its TPS library as `TPS::tps`, using the Kokkos backend already
+selected through IPPL and the Kokkos Kernels dense BLAS and batched-solve
+components. It does not configure a second Kokkos runtime. The library requires
+C++20; TPS headers are installed below `include/opalx/tps`.
+
+With `OPALX_ENABLE_UNIT_TESTS=ON`, build the tests and select the TPS-labelled
+suite through CTest:
+
+```bash
+cmake --build build
+ctest --test-dir build -L tps --output-on-failure
+```
+
+The suite includes algebra and map-context tests and OPALX runtime integration
+on one and two MPI ranks. Public headers are also checked during compilation.
+Use the MPI launcher configured for the build.
+
+With Doxygen installed, generate the focused API reference separately:
+
+```bash
+cmake -S . -B build -DOPALX_BUILD_DOCS=ON
+cmake --build build --target tps_docs
+```
+
+The generated TPS documentation is placed under `build/docs/tps`.
 
 ## IPPL settings managed by OPALX
 
