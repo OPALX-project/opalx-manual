@@ -394,7 +394,7 @@ for self-intersecting trajectories.
 | `FDSTEP` | `{1e-6,1e-6,1e-6,1e-6}` | Four positive absolute derivative steps in the coordinate units. |
 | `SCALES` | `{1,1,1,1}` | Four positive coordinate scales for Newton and eigenanalysis. |
 | `DAMPING` | `TRUE` | Backtracking; when false only a residual-reducing full Newton step is accepted. |
-| `OUTPUT` | omitted | Optional exact JSON filename. No file is written when omitted; existing files are rejected. |
+| `OUTPUT` | omitted | Optional exact JSON filename. No file is written when omitted; a successful solve replaces an existing file. |
 :::
 
 Currently supported field elements are `DRIFT`, `MARKER`, static `MULTIPOLE`
@@ -422,12 +422,31 @@ fringes, are added.
 
 Each named solve retains its full laboratory launch position [m], momentum
 [p/(mc)], section, time, species, energy and numerical diagnostics independently.
-`OUTPUT="orbit.json"` writes exactly that JSON file; there are no text or orbit-CSV
+`OUTPUT="closed_orbits.json"` writes exactly that JSON file; the user chooses
+the name, and there is no default filename. There are no text or orbit-CSV
 sidecars. With `OUTPUT` omitted, COF writes no files. Standalone COF inputs also
 suppress the process timing file; ordinary TRACK output remains unchanged.
 Solver failures stop execution before a result can be consumed. The
 [COF JSON format](../reference/file-formats.qmd#cof-result-json) specifies the
-coordinates, matrix and launch metadata. No filename extension is added.
+versioned species definitions and grouped orbit, solver and optics data. Each
+COF exports one result with a beam-derived ID such as `orbit_beam1`; multiple
+results require distinct output filenames. No filename extension is added. A successful
+solve replaces an existing result using a temporary file in the same directory;
+a failed solve or write leaves the previous result intact. The destination
+directory must allow temporary-file creation and replacement. An explicitly
+empty `OUTPUT` filename is invalid.
+
+COF uses the command-line `--info` level for its console report. Level 4 shows
+the `One-turn-matrix` with labelled rows and columns in scientific notation,
+stability and tune results, including unavailable-tune diagnostics. Level 5 also
+shows the individual eigenvalues (`lambda[]`), geometry checks, solver settings,
+iteration history, launch coordinates, residuals, return diagnostics and
+phase-sampling details. Lower
+levels suppress the successful-solve report. Failures remain errors.
+
+SDDS file-creation and append announcements and the OrbitThreader work summary
+also require `--info 5`. This setting controls the console messages; the
+requested data files are still written at lower logging levels.
 
 The solve runs on rank zero. The launch state, diagnostics and failure status are
 broadcast before returning. Only rank zero writes an explicit result file.
@@ -454,9 +473,11 @@ The console prints `Full tunes (uncoupled planar)` and the two tunes when
 available, or `Full tunes unavailable` with a diagnostic. Both cases include
 phase-sampling data.
 With `OUTPUT` set, the [COF JSON result](../reference/file-formats.qmd#cof-result-json)
-contains `full_tunes`, `full_tunes_diagnostic`, `phase_samples` and
-`maximum_phase_step_rad`. When full tunes are unavailable, `full_tunes` is `null`;
-the converged orbit and its fractional-mode diagnostics remain available.
+groups these fields under each orbit's `optics.full_tunes`: `status`, `method`,
+`horizontal_radial`, `vertical`, `diagnostic`, `phase_samples` and
+`maximum_phase_step_rad`. When full tunes are unavailable, `status` is
+`unavailable` and the tune values and sampling measurements are `null`; the
+converged orbit and its fractional-mode diagnostics remain available.
 
 Coupled or non-planar transport, unstable or resonant plane maps, and unresolved
 phase sampling can prevent a full-tune result. Inspect the diagnostic and check
@@ -580,8 +601,8 @@ The zero-width Gaussian gives all eight particles the same initial state.
 `INITIALORBIT=FFA_ORBIT` places them in the solved orbit's local frame. `COF` does not include self-fields or match the bunch;
 the example uses `TYPE=NONE` to track in the applied magnetic field. The `COF`
 and `TRACK` timesteps are independent and must each be checked for convergence.
-Run in a fresh directory: `OUTPUT="ffa-orbit.json"` is rejected if that file
-already exists.
+Repeating the solve with `OUTPUT="ffa-orbit.json"` replaces the previous result
+after successful convergence and writing.
 
 For a lattice with nominal gaps between magnets, include those gaps in the
 ordered geometry so that the final exit meets the first entrance. A

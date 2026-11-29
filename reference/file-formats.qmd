@@ -201,56 +201,133 @@ They are independent of normal particle phase-space output.
 ::: {.feature-opalx}
 
 The [closed-orbit command](../user-guide/tracking.qmd#opalx-cof-command) writes
-one JSON object when `OUTPUT="orbit.json"` is specified. `OUTPUT` is the exact
-filename: OPALX adds no extension and rejects an existing target or an explicitly
-empty filename. Omitting `OUTPUT` produces no COF result file. Only rank zero
-writes, after successful convergence; there are no text or orbit-CSV sidecars.
+one JSON document when `OUTPUT="closed_orbits.json"` is specified. `OUTPUT` is the exact
+filename: no extension is added, and an explicitly empty filename is invalid.
+The user chooses the filename; `closed_orbits.json` is a suggested convention,
+not a default or a reserved name. Beam-derived IDs inside the file do not select
+its filename.
+Omitting `OUTPUT` produces no result file. Only rank zero writes, after successful
+convergence. A complete result is written and closed in a unique temporary file
+beside the destination, then replaces the destination atomically. A failed solve
+or write preserves the previous result. The destination directory must allow
+creation and replacement. There are no text or orbit-CSV sidecars.
 
-Let $u=(x,p_x,y,p_y)$ be the section coordinates and $T(u)$ the directed
-fixed-energy return map. Positions use metres and momenta use mechanical
-$p/(mc)$, rather than slopes.
+An output that resolves to the main input deck or any input deck successfully
+opened during the run is rejected, including relative-path, symbolic-link and
+hard-link aliases. `CALL` files remain protected after parsing has finished.
+Existing results retain their group and ordinary read/write/execute permission
+bits on replacement. If the group cannot be preserved, the write fails and the
+previous result remains intact.
+New exports use mode `0666` filtered by the process umask. The temporary file has
+a short independent basename, so a valid long output basename is not extended.
 
-::: {.table-responsive tabindex="0" role="region" aria-label="COF JSON fields"}
-| Key | Shape or value | Meaning |
-|---|---|---|
-| `converged` | Boolean | `true` for a successfully written result. |
-| `dt_s` | Number | Configured ray timestep in seconds. |
-| `energy_MeV` | Number | Reference **kinetic** energy in MeV. |
-| `coordinates` | Four numbers | Solved section coordinates $u$, ordered $(x,p_x,y,p_y)$. |
-| `residual` | Four numbers | $T(u)-u$, in the same order and units. |
-| `matrix` | Four rows of four numbers | $M=\partial T/\partial u$ at the solution, not the Newton matrix $M-I$. Entry $(i,j)$ has units $u_i/u_j$. |
-| `eigenvalues` | Four `[real, imaginary]` pairs | Eigenvalues of the full coupled matrix. |
-| `stability` | String | `STABLE`, `UNSTABLE`, `NON_UNIT_CIRCLE`, or `MARGINAL`. |
-| `near_integer` | Boolean | Whether the eigenanalysis flags a phase near an integer. |
-| `fractional_modes` | Array of objects | Each object contains `tune` and `complement`; both are `null` for an off-unit-circle mode. No integer branch or transverse-plane label is assigned. |
-| `full_tunes` | Object or `null` | `horizontal` (horizontal/radial) and `vertical` tunes in oscillations per turn, including the integer branch; `null` when unavailable. |
-| `full_tunes_diagnostic` | String | Explanation of the full-tune result, on success or failure. |
-| `phase_samples` | Nonnegative integer | Sample count of the successful phase-winding traversal, including launch and final samples; `0` when unavailable. |
-| `maximum_phase_step_rad` | Nonnegative number | Largest absolute wrapped phase increment between successive samples across both planes, in radians; `0` when unavailable. |
-| `relative_energy_drift` | Number | Signed relative kinetic-energy change from launch to return. |
-| `time_s` | Number | Laboratory launch time in seconds, not the return time or revolution period. |
-| `position_m` | Three numbers | Full laboratory launch position $(X,Y,Z)$. |
-| `momentum_mc` | Three numbers | Full laboratory launch momentum $(p_X,p_Y,p_Z)/(mc)$. |
-| `line` | String | Selected `RING` name. |
-| `species` | String | Particle species name. |
-| `mass_eV` | Number | Rest-mass energy in eV. |
-| `charge_e` | Number | Charge in units of the elementary charge. |
-| `section_origin_m` | Three numbers | Laboratory position of the section origin. |
-| `section_rotation_wxyz` | Four numbers | Unit quaternion `(w,x,y,z)` rotating laboratory vectors into the section frame. |
+The document identifies `schema` as `opalx.closed_orbits` and `schema_version` as
+`1`. It is indented by two spaces; finite numbers retain round-trip binary64
+precision. Readers should select a supported schema version before reading the
+fields. This version replaces the previous unversioned, flat JSON layout.
+
+The top-level `species` and `orbits` arrays contain one species definition and one
+solved orbit per COF execution. Their array form permits future collections;
+COF does not accumulate earlier results or append to an existing file. Use a
+distinct explicit filename for each result that must be retained, for example
+`closed_orbit_beam1.json` and `closed_orbit_beam2.json`.
+
+An orbit has `id="orbit_"` followed by its lower-case BEAM name: `BEAM1` produces
+`orbit_beam1`, while `B1` produces `orbit_b1`. `beam_id` preserves that BEAM name,
+`cof_id` identifies the named COF command used by `TRACK.INITIALORBIT`, and
+`line_id` identifies the `RING`. Repeated solves for the same beam share the
+beam-derived orbit ID; use `cof_id` to distinguish them when collecting results.
+A collection must have unique orbit IDs: retain one result for each beam-derived
+ID, or assign distinct IDs and update references when retaining several solves
+for the same beam. The line name is a label, not a fingerprint of field settings
+or geometry.
+
+::: {.table-responsive tabindex="0" role="region" aria-label="COF species fields"}
+| Species key | Meaning |
+|---|---|
+| `id` | Lower-case particle species name; referenced by an orbit's `reference.species_id`. |
+| `name` | OPALX particle species name. |
+| `rest_energy_eV` | Rest-mass energy, in eV. |
+| `charge_e` | Signed charge in units of the elementary charge. |
 :::
 
-A `null` full-tune result leaves the converged orbit and its fractional-mode
-diagnostics available. Zero `phase_samples` and `maximum_phase_step_rad` in that
-case indicate unavailable measurements. See the
-[full-tune interface](../user-guide/tracking.qmd#cof-full-ring-tunes) for the
-applicability restrictions.
+When collecting exports, preserve each orbit's mass and charge definition.
+Species names alone do not establish that two custom species or charge states
+are identical; a collector must resolve conflicting IDs explicitly. The current
+single-result writer does not merge species definitions.
 
-The section frame is distinct from the orbit-local bunch frame used by
-`TRACK.INITIALORBIT`: the latter is centred at the solved launch and aligned
-with its momentum. The JSON format has no schema-version field. It is a
-diagnostic export, not a checkpoint or an import interface for
-`INITIALORBIT`; handover uses the named result held in memory. Iteration details
-and return timing are available in the solver's console report.
+Let $u=(x,p_x,y,p_y)$ be the section coordinates and $T(u)$ the directed
+fixed-energy return map. Positions use metres; momenta are mechanical $p/(mc)$,
+where $m$ is the rest mass of the referenced species, rather than slopes.
+
+::: {.table-responsive tabindex="0" role="region" aria-label="COF orbit fields"}
+| Orbit path | Shape or value | Meaning |
+|---|---|---|
+| `reference.species_id` | String | Reference to one species definition. |
+| `reference.kinetic_energy_MeV` | Number | Reference kinetic energy in MeV; energy belongs to this orbit, not to the species definition. |
+| `section.origin_m` | Three numbers | Laboratory position of the section origin. |
+| `section.lab_to_section_quaternion_wxyz` | Four numbers | Unit quaternion `(w,x,y,z)` rotating laboratory vectors into the section frame. |
+| `section.coordinate_order` | `['x','px','y','py']` | Order used by the section coordinates, residual, matrix rows and matrix columns. |
+| `section.coordinate_units` | `['m','p/(mc)','m','p/(mc)']` | Units for that order. |
+| `solution.section_coordinates` | Four numbers | Solved section coordinates $u$. |
+| `solution.closure_residual` | Four numbers | $T(u)-u$, in the same order and units. |
+| `solution.launch.frame` | `laboratory` | Frame of the launch vectors below. |
+| `solution.launch.time_s` | Number | Laboratory launch time, not return time or revolution period. |
+| `solution.launch.position_m` | Three numbers | Full laboratory launch position $(X,Y,Z)$. |
+| `solution.launch.momentum_mc` | Three numbers | Full laboratory launch momentum $(p_X,p_Y,p_Z)/(mc)$. |
+| `solver.status` | `converged` | Only successful solves are exported. |
+| `solver.method`, `solver.integrator` | Strings | Newton solver and selected ray integrator. |
+| `solver.dt_s` | Number | Configured ray timestep in seconds. |
+| `solver.settings` | Object | `position_tolerance_m`, `momentum_tolerance_mc`, `max_iterations`, `max_steps`, `max_path_m`, `initial_coordinates`, `finite_difference_steps`, `coordinate_scales`, `damping`, `rank_tolerance`, `max_backtracks`, `geometry_tolerance_m`, `angle_tolerance_rad`. Coordinate arrays use the section order and units; rank tolerance is dimensionless. |
+| `solver.iterations` | Nonnegative integer | Accepted Newton correction count. |
+| `solver.map_evaluations` | Nonnegative integer | Solver map evaluations, including derivative probes and failed trials; excludes later reporting and tune traversals. |
+| `solver.diagnostic` | String | Convergence message. |
+| `optics.one_turn_matrix` | Four rows of four numbers | $M=\partial T/\partial u$ at the solution, not the Newton matrix $M-I$. Entry $(i,j)$ has units $u_i/u_j$. |
+| `optics.stability` | String | `STABLE`, `UNSTABLE`, `NON_UNIT_CIRCLE`, or `MARGINAL`. |
+| `optics.near_integer` | Boolean | Eigenanalysis phase-near-integer flag. |
+| `optics.eigenvalues` | Four objects | Each has `real` and `imag` components. |
+| `optics.maximum_relative_eigenpair_residual` | Number | Maximum relative eigenpair residual. |
+| `optics.basis_reciprocal_condition` | Number | Reciprocal condition estimate of the scaled real-packed eigenvector basis. |
+| `optics.fractional_modes` | Array of objects | Each has `tune` and `complement`, both `null` for an off-unit-circle mode. No integer branch or transverse-plane label is assigned. |
+| `optics.full_tunes` | Object | Availability, method, tune values, diagnostic and sampling data; see below. |
+| `diagnostics.relative_energy_drift` | Number | Signed relative kinetic-energy change from launch to return. |
+| `diagnostics.return_duration_s` | Number | Elapsed time from launch to the directed return, in seconds. |
+| `diagnostics.path_length_m` | Number | Path length to that return, in metres. |
+| `diagnostics.section_residual_m` | Number | Signed local longitudinal displacement from the section at the return. |
+:::
+
+`optics.full_tunes.method` is `uncoupled_planar_phase_winding`. Its `status` is
+`available` or `unavailable`; `diagnostic` explains the result in either case.
+When available, `horizontal_radial` and `vertical` give oscillations per turn,
+including the integer branch. `phase_samples` includes launch and final samples;
+`maximum_phase_step_rad` is the largest absolute wrapped phase increment between
+successive samples across both planes. When unavailable, all four numerical
+fields are `null`; the converged orbit and its fractional-mode diagnostics remain
+valid. See the [full-tune interface](../user-guide/tracking.qmd#cof-full-ring-tunes)
+for applicability restrictions.
+
+This format separates orbit reference data from bunch properties. Compatible
+bunches may share one reference orbit; different species or reference energies
+require compatible orbit results of their own. Bunch population, total bunch
+charge, distributions and emittances do not belong to the orbit solution. COF
+has no tracking-time bunch assignments and does not emit a `bunches` array;
+future simulation-level collections may add explicit `beam_id`/`orbit_id`
+assignments. This export does not add multi-bunch TRACK support or describe a
+self-consistent collective equilibrium.
+
+The section frame differs from the orbit-local bunch frame used by
+`TRACK.INITIALORBIT`, which is centred at the solved launch and aligned with its
+momentum. JSON remains a diagnostic export, not a checkpoint or an import
+interface: handover uses the named result held in memory.
+
+To migrate an older reader, replace flat lookups with the paths above and resolve
+`reference.species_id` through `species`. In particular, `converged` becomes
+`solver.status`, `energy_MeV` becomes `reference.kinetic_energy_MeV`, `coordinates`
+and `residual` move to `solution`, `matrix` becomes `optics.one_turn_matrix`, and
+`mass_eV` becomes the species' `rest_energy_eV`. Full-tune diagnostics and samples
+are grouped under `optics.full_tunes`; eigenvalues use named real/imaginary
+components. When reading older archived files, use their legacy layout rather
+than interpreting an absent version field as schema version 1.
 
 :::
 
