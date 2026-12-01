@@ -66,7 +66,7 @@ apertures. These additions are not yet merged into the main implementation.
   change storage and evaluation cost, without selecting coefficients for a
   particular lattice or changing field support.
 
-Additional local frame-aware work, not yet published on that branch, lets ordinary
+Frame-aware field evaluation on that development branch lets ordinary
 `ScalingFFAMagnet` and `VariableRFCavity` instances accumulate fields in the
 bunch frame. Each element remains a separate object in the existing prepared
 order, with its own placement and misalignment. For source-to-element transform
@@ -78,7 +78,7 @@ are not fused together. Unsupported models or subclasses retain virtual
 application with the existing container frame transformations; aperture and
 monitor callbacks remain independent.
 
-The local Enge workspace reduction reuses storage between the two edge
+The Enge workspace reduction reuses storage between the two edge
 evaluations while preserving their arithmetic and combination order. Removing
 redundant frame round trips can change floating-point rounding and the
 classification of points on a field-support boundary. Regression checks must

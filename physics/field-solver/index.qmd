@@ -203,7 +203,7 @@ with the paper alone does not establish accuracy or spectral convergence.
 
 Both windows use the same
 [recorded performance snapshot]({{< meta source-code-url >}}/tree/044cef873c0ba2824f12588ecbfc751edef20655/unit_tests/SpaceCharge/benchmarks/prab-performance).
-The 100-turn result predates the later local Enge workspace and frame-accumulation
+The 100-turn result predates the later Enge workspace and frame-accumulation
 changes. It does not validate those later changes or every upstream build.
 The approximate paper hull and the extreme-value estimator are additional
 limits on quantitative comparison.

@@ -281,7 +281,7 @@ neither GPU occupancy nor a fraction of peak arithmetic throughput.
 
 Full stage-name and scope references accompany the
 [tracking profiler]({{< meta source-code-url >}}/blob/044cef873c0ba2824f12588ecbfc751edef20655/unit_tests/Algorithms/TrackingProfiling.md)
-and [external-field profiler]({{< meta source-code-url >}}/blob/044cef873c0ba2824f12588ecbfc751edef20655/unit_tests/Algorithms/ExternalFieldProfiling.md).
+and [external-field profiler]({{< meta source-code-url >}}/blob/536d652aa5cf90861a7fcd6f0303b351bde1936f/unit_tests/Algorithms/ExternalFieldProfiling.md).
 The [developer solver chapter](../developer-guide/space-charge-solver-architecture.qmd#d2d5-07)
 describes geometry and workspace ownership.
 
