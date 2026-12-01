@@ -66,7 +66,7 @@ apertures. These additions are not yet merged into the main implementation.
   change storage and evaluation cost, without selecting coefficients for a
   particular lattice or changing field support.
 
-Additional local frame-aware work, not yet included in that branch, lets ordinary
+Additional local frame-aware work, not yet published on that branch, lets ordinary
 `ScalingFFAMagnet` and `VariableRFCavity` instances accumulate fields in the
 bunch frame. Each element remains a separate object in the existing prepared
 order, with its own placement and misalignment. For source-to-element transform
