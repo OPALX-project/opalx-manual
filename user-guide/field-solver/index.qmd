@@ -81,7 +81,7 @@ and cathode-plane corrections are additional modes described below.
 | `FFT` | Periodic in all three axes | Available | A periodically repeated charge distribution |
 | `OPEN` | Isolated free space | Available | Finite bunches; recommended default |
 | `P3M` | Open or periodic in all three axes | Available | Open or periodic P3M calculations |
-| `FFT2D5` | Open in transverse, open or periodic longitudinally | Available; tracking validation pending | Long finite bunches in rings |
+| `FFT2D5` | Open in transverse, open or periodic longitudinally | Available; scoped tracking comparisons, convergence validation ongoing | Long finite bunches in rings |
 | `KV` | Infinite coasting beam, no mesh | Restricted transverse RMS model | A single matched KV bunch in a static magnetic RING |
 
 : {tbl-colwidths="[12, 24, 22, 42]"}
@@ -260,9 +260,12 @@ intended mesh and machine. A larger batch does not guarantee a faster run.
 
 ::: {.callout-warning title="Validation status"}
 FFT2D5 passes the current unit tests, which check solver operation and individual
-numerical stages. Its accuracy in end-to-end particle tracking has not yet been
-validated against independent physics benchmarks. Treat tracking results as
-provisional until this validation is complete.
+numerical stages. KV-beam studies on the PRAB FFA lattice compare maximum tune
+depression and footprints with Zhou for 50, 70 and 90 $\pi$ mm mrad. The
+[comparison and analysis limits](../../physics/field-solver/index.qmd#d2d5-11)
+apply to the tested performance version; later changes require their own
+validation. Mesh, timestep, particle-count and spectral-window convergence
+remain to be established. Treat tracking results as provisional.
 :::
 
 [Keep `BINS=NONE` and all three `BCFFT*` values `OPEN`. `CLOSEDRING=TRUE`

@@ -7,6 +7,19 @@ last-reviewed: "2026-10-30"
 toc-depth: 3
 ---
 
+```{=html}
+<style>
+#quarto-document-content mjx-container[display="true"] {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+#quarto-document-content :not(pre) > code {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+</style>
+```
 
 
 This chapter is the physics-level counterpart to the
@@ -133,10 +146,67 @@ resolution; one-plane local slabs are not supported by the current full exchange
 
 
 
+::: {#d2d5-10}
 Optional batching groups independent transverse transforms into local workspaces
-on CPUs and CUDA GPUs. It changes execution and workspace use while retaining
-the same slice model; it adds no longitudinal FFT. See the
+on CPUs and supported accelerator backends, including CUDA and HIP when configured
+with matching Kokkos and FFT libraries. It changes execution and workspace use
+while retaining the same slice model; it adds no longitudinal FFT. See the
 [distributed and batched input controls](../../user-guide/field-solver/index.qmd#fft2d5-mpi).
+:::
+
+### PRAB KV-beam comparison {#d2d5-11}
+
+The tested performance implementation has been compared with the FFA study of
+[Zhou et al., *Physical Review Accelerators and Beams* **29**, 113301 (2026)](https://doi.org/10.1103/q1xb-z29j).
+The OPALX cases use 300 MeV protons, 131,072 macroparticles, transverse KV
+distributions at 50, 70 and 90 $\pi$ mm mrad, two 60 kV RF gaps and an initial
+0.6 MeV rms energy spread. The timestep is 20 ps. This comparison tests the
+existing slice model; the particle, mesh and timestep convergence studies are
+not complete.
+
+The table reports maximum negative tune depression as a pair
+$(\Delta Q_x,\Delta Q_y)$. For each axis, OPALX takes the minimum accepted
+particle tune in the initial core $|s_0|<0.15$ m and subtracts the corresponding
+bare tune: $Q_{x0}=3.2331550674$ or $Q_{y0}=2.8132163504$.
+This is an extreme over the accepted
+sample. Zhou's horizontal values are reported PIC core values; the vertical
+entries are approximate minima of a digitized visible footprint, not tabulated
+numerical maxima. Zhou does not specify an identical extraction statistic.
+
+::: {.table-responsive tabindex="0" role="region" aria-label="PRAB maximum tune depression comparison"}
+| Emittance [$\pi$ mm mrad] | Zhou $(\Delta Q_x,\Delta Q_y)$ | OPALX, 10 turns | OPALX, 100 turns |
+|---:|---|---|---|
+| 50 | $(-0.4913,-0.5333)$ | $(-0.5220,-0.5497)$ | $(-0.5116,-0.5317)$ |
+| 70 | $(-0.3505,-0.3840)$ | $(-0.3895,-0.3913)$ | $(-0.3615,-0.3872)$ |
+| 90 | $(-0.2636,-0.3010)$ | $(-0.3260,-0.3422)$ | $(-0.2775,-0.3016)$ |
+:::
+
+Tunes use the DBA/Laskar analysis with `nafflib` 2.1.1 and a Hann window of
+order two, applied to mean-removed normalized complex transverse signals at
+eight stations per turn. All available samples are used: 79–81 for the
+10-turn record and 799–801 for the 100-turn record. The signed convention is
+$Q=-8f$. Acceptance requires a finite tune with $16/N<Q<4-16/N$, coherence
+greater than 0.35 and agreement with the phase-winding tune within 0.05.
+Here $N$ is the record length; acceptance coherence uses the retained
+$\sin^4$ window. The first ten turns of the longer run reproduce the earlier
+accepted counts, with core-extreme differences below $3\times10^{-8}$.
+
+All three 100-turn cases retain 131,072 particles and pass the RF and
+longitudinal engineering checks. Full-window spectral acceptance nevertheless
+falls to about 49–78% overall, or 79–97% in the initial core. Nonfinite frequency
+estimates remain excluded. A saved-signal audit traced representative NaNs to
+the library's derivative-bracketing search, with finite input signals and
+identical serial and worker outcomes. Longitudinal motion also mixes the
+initial-position label over 100 turns. The smaller full-window depression
+therefore reflects window, beam-evolution and acceptance effects; agreement
+with the paper alone does not establish accuracy or spectral convergence.
+
+Both windows use the same
+[recorded performance snapshot]({{< meta source-code-url >}}/tree/044cef873c0ba2824f12588ecbfc751edef20655/unit_tests/SpaceCharge/benchmarks/prab-performance).
+The 100-turn result predates the later local Enge workspace and frame-accumulation
+changes. It does not validate those later changes or every upstream build.
+The approximate paper hull and the extreme-value estimator are additional
+limits on quantitative comparison.
 
 
 <details id="physics-fft2d5-development">
@@ -937,6 +1007,7 @@ bin, `GREENSF=STANDARD`, and the common timestep
 $1.645278052\times10^{-10}$ s. After applying the common-frame momentum
 rotation, the endpoint comparison was:
 
+::: {.table-responsive tabindex="0" role="region" aria-label="Legacy OPAL and OPALX beam statistics comparison"}
 | Observable | OPAL 2022.1 | OPALX | Relative difference |
 |---|---:|---:|---:|
 | radial RMS size [mm] | 4.608578 | 4.605885 | -0.0584% |
@@ -946,6 +1017,7 @@ rotation, the endpoint comparison was:
 | vertical normalized RMS emittance [mm mrad] | 1.012587 | 1.014261 | +0.1654% |
 | longitudinal normalized RMS emittance [mm mrad] | 0.192261 | 0.190979 | -0.6667% |
 | RMS energy spread [keV] | 43.354672 | 43.176349 | -0.4113% |
+:::
 
 These values establish a cross-code regression point at one discretization;
 they are not a mesh, particle-number, or timestep-convergence result. A clean
