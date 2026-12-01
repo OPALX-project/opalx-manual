@@ -3,7 +3,7 @@ title: "Command Reference"
 description: "Source-derived inventory of actions and definitions registered by OPALX."
 audience: user
 status: current
-last-reviewed: "2026-09-10"
+last-reviewed: "2026-11-26"
 ---
 
 The executable registers parser exemplars in
@@ -16,6 +16,7 @@ to that current OPALX registration point.
 |---|---|
 | [`CALL`](../user-guide/control-statements/index.qmd#call-statement) | Read and execute another input source. |
 | [`COF`](../user-guide/tracking.qmd#opalx-cof-command) | Solve a static-ring closed orbit and retain its named launch state. |
+| [`MATCH`](../user-guide/matching.qmd) | Compute a named zero-current or coasting-KV transverse covariance from COF; initialize a distribution with `MOMENTS`. |
 | [`DUMPEMFIELDS`](../user-guide/diagnostics-output.qmd#dumpemfields-command) | Request electromagnetic-field output. |
 | [`ECHO`](../user-guide/control-statements/index.qmd#echo-statement) | Write input-language text to the log. |
 | [`HELP`](../user-guide/control-statements/index.qmd#help-command) | Request parser help. |

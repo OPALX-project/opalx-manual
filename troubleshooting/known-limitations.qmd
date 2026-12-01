@@ -22,6 +22,11 @@ last-reviewed: "2026-07-23"
   solves static, fixed-energy, four-dimensional ring closure. It does not provide
   RF/6D closure or space-charge matching. [Full ring tunes](../user-guide/tracking.qmd#cof-full-ring-tunes)
   require stable, uncoupled planar optics. A converged orbit does not establish stability.
+- [Transverse MATCH](../user-guide/matching.qmd) supports zero-current 4D optics
+  and the restricted negligible-momentum-spread coasting KV model. It does not
+  compute periodic dispersion or longitudinal/6D equilibrium. KV matching
+  rejects overlapping element bodies or field regions. A periodic covariance
+  does not certify collective stability or particle-tracking accuracy.
 - [COF-to-TRACK handover](../user-guide/tracking.qmd#opalx-initial-orbit)
   requires a fresh generated beam with completed emission. TRACK closure needs
   its own timestep study because its integration and return plane can differ

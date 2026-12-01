@@ -9,6 +9,17 @@ aliases:
   - ../structures/index.html
 ---
 
+```{=html}
+<style>
+#quarto-document-content mjx-container[display="true"] {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+</style>
+```
+
+
 {{< include ../../includes/user-guide-audit.qmd >}}
 
 {{< include ../../includes/feature-example-wrapping.qmd >}}
@@ -17,7 +28,7 @@ aliases:
 
 ## Shared particle-mesh model {.unnumbered .unlisted}
 
-Both manuals use `FIELDSOLVER` to connect a particle-mesh space-charge model
+For particle-mesh backends, `FIELDSOLVER` connects the space-charge model
 to tracking. Charge is deposited on a mesh, Poisson's equation
 
 $$
@@ -30,8 +41,8 @@ to the particles. The version-specific sections below describe the available
 backends, parameters, and compatibility restrictions.
 
 ::: {.feature-opalx}
-`FIELDSOLVER` selects the mesh Poisson backend and the space-charge mode used
-by a tracking run. Define the object before `TRACK`, then attach it by name on
+`FIELDSOLVER` selects the space-charge model used by a tracking run: a mesh
+Poisson backend or the restricted analytic coasting KV force. Define the object before `TRACK`, then attach it by name on
 `RUN`:
 
 ```opal
@@ -52,8 +63,8 @@ macroparticle is present. Use `TYPE=NONE` when self-fields should be disabled.
 
 ## Solver types {#solver-backends}
 
-OPALX deposits particle charge on one distributed mesh, solves Poisson's
-equation, and interpolates the resulting field back to the particles:
+The mesh backends deposit particle charge on a distributed mesh, solve
+Poisson's equation and interpolate the field back to the particles:
 
 $$
 \nabla^2\phi=-\frac{\rho}{\epsilon_0},
@@ -63,6 +74,7 @@ $$
 The configured backend controls how the mesh boundary is interpreted. Binning
 and cathode-plane corrections are additional modes described below.
 
+:::: {.table-responsive tabindex="0" role="region" aria-label="Reference table 1"}
 | `TYPE` | Boundary model | Current status | Typical use |
 |---|---|---|---|
 | `NONE` | No solve | Available no-op | External fields only |
@@ -70,8 +82,10 @@ and cathode-plane corrections are additional modes described below.
 | `OPEN` | Isolated free space | Available | Finite bunches; recommended default |
 | `P3M` | Open or periodic in all three axes | Available | Open or periodic P3M calculations |
 | `FFT2D5` | Open in transverse, open or periodic longitudinally | Available; tracking validation pending | Long finite bunches in rings |
+| `KV` | Infinite coasting beam, no mesh | Restricted transverse RMS model | A single matched KV bunch in a static magnetic RING |
 
 : {tbl-colwidths="[12, 24, 22, 42]"}
+::::
 
 [The retained OPAL `SAAMG` and adaptive-mesh-refinement (`AMR`) solvers are
 unavailable in OPALX. Their legacy attributes, including `FSTYPE`, `MX`,
@@ -134,10 +148,12 @@ short-range particle-particle correction is added for pairs closer than $r_c$.
 It supports open and periodically repeated domains. Select one uniform
 boundary configuration:
 
+:::: {.table-responsive tabindex="0" role="region" aria-label="Reference table 2"}
 | Domain | Boundary settings |
 |---|---|
 | Open | `BCFFTX=OPEN`, `BCFFTY=OPEN`, `BCFFTZ=OPEN` |
 | Periodic | `BCFFTX=PERIODIC`, `BCFFTY=PERIODIC`, `BCFFTZ=PERIODIC` |
+::::
 
 By default the cutoff follows the mesh: $r_c$ is `RCUT_CELLS` (default `2`)
 times the largest mesh spacing and is updated with the moving mesh. Set `RCUT`
@@ -330,6 +346,7 @@ model. `PIPERADIUS` is rejected for `OPEN`, `PLATES`, `NONE`, and
 solver types other than `FFT2D5`.
 
 
+:::: {.table-responsive tabindex="0" role="region" aria-label="Reference table 3"}
 | Development parameter | Default | Values / unit | Development meaning |
 |---|---:|---|---|
 | `PIPEMODE` | `OPEN` | `OPEN`, `CIRCULAR`, `CIRCULAR_UNIFORM`, `PLATES`, `NONE` | `OPEN`: nonlocal finite-source fields. Other values: open transverse slices and selected local longitudinal model. `TYPE=FFT2D5` only. |
@@ -338,14 +355,43 @@ solver types other than `FFT2D5`.
 | `CLOSEDRING` | `FALSE` | Boolean | Longitudinal periodicity for local slice modes. Must be `FALSE` for `PIPEMODE=OPEN`.|
 | `PIPESIZEX` | `1.0` | positive length | Full horizontal numerical mesh width in metres. Legacy scalar geometry factors also use these widths unless `CIRCULAR` has an explicit `PIPERADIUS`. `TYPE=FFT2D5` only. |
 | `PIPESIZEY` | `1.0` | [positive length]{#ug-18-11-development} | Full vertical numerical mesh width in metres, with the same legacy geometry-factor convention as `PIPESIZEX`. `TYPE=FFT2D5` only. |
+::::
 
 </details>
 
+### `KV` {#solver-kv}
+
+```opal
+FSKV: FIELDSOLVER, TYPE=KV, CURRENT=1000;
+```
+
+`CURRENT` is an explicit finite nonnegative coasting current magnitude in
+amperes. It must equal the current used by `MATCH, SPACECHARGE=KV`; it is not
+inferred from `BEAM.BCHARGE`, bunch length or the finite sample's total charge.
+The transverse force coefficients are recomputed from the current beam moments.
+There is no mesh deposition, Poisson solve or longitudinal self-force.
+The reference velocity supplies the relativistic force reduction.
+
+Tracking requires a matching KV result, `DISTRIBUTION, TYPE=KV, MOMENTS=...`,
+one fresh beam/source and instantaneous injection. The [MATCH chapter](../matching.qmd)
+gives the model and launch restrictions. For a positive current, an unresolved
+transverse covariance is an error; a small population is not silently tracked
+without force because it is below `MINBINEMITTED`.
+
+Set only `TYPE` and `CURRENT`. Explicit mesh sizes, decomposition flags,
+boundary conditions, binning, pipe/FFT2D5 controls, P3M settings and repeated-bunch
+controls are rejected even when set to their usual defaults. Image-plane
+corrections and P3M load weights are unsupported. The effective transverse
+force does not provide physical self E/B fields for spin tracking; polarized
+KV tracking is rejected. Establish time-step and statistical convergence.
+
 ## `FIELDSOLVER` parameters {#fieldsolver-parameters}
 
+:::: {.table-responsive tabindex="0" role="region" aria-label="Reference table 4"}
 | Parameter | Default | Accepted values / unit | Current effect |
 |---|---:|---|---|
-| `TYPE` | required | [`NONE`, `FFT`, `P3M`, `OPEN`, `FFT2D5`]{#ug-18-08} | Selects the backend described above. |
+| `TYPE` | required | [`NONE`, `FFT`, `P3M`, `OPEN`, `FFT2D5`, `KV`]{#ug-18-08} | Selects the backend described above. |
+| `CURRENT` | required for `KV` | ≥ 0 [A] | Explicit coasting current magnitude; must match `MATCH.CURRENT`. Rejected for every other solver type. |
 | `FFT2D5MODEL` | `ORIGINAL` | `ORIGINAL` | Current 2.5D slice model; an explicit setting requires `TYPE=FFT2D5`. |
 | `BINS` | `NONE` | `NONE` or a `BINNING` name | Selects monolithic or per-bin rest-frame space charge. |
 | `NX`, `NY`, `NZ` | none | positive integer cell counts | [Number of mesh cells in $x$, $y$, and $z$. Each value must be a finite positive integer that fits a 32-bit signed integer.]{#ug-18-09} |
@@ -369,6 +415,7 @@ solver types other than `FFT2D5`.
 | [`REFPATHFNAME`]{#ug-18-12} | `""` | string | [Reference-path filename for `TYPE=FFT2D5`. If empty, uses `<input-basename>_DesignPath.dat` in the auxiliary output directory.]{#ug-18-13} |
 
 : {tbl-colwidths="[16, 15, 24, 45]"}
+::::
 
 [`REFPATHFNAME` must name a readable design-path file. The reader skips one
 header line and then expects numeric columns
@@ -442,6 +489,7 @@ usually means `BCHARGE` is missing from `BEAM`.
 
 Use matching solver and boundary settings:
 
+:::: {.table-responsive tabindex="0" role="region" aria-label="Reference table 5"}
 | Physical model | Configuration |
 |---|---|
 | Isolated finite bunch | `TYPE=OPEN`; all `BCFFT*=OPEN` |
@@ -449,6 +497,7 @@ Use matching solver and boundary settings:
 | Open P3M domain | `TYPE=P3M`; all `BCFFT*=OPEN` |
 | Periodic P3M domain | `TYPE=P3M`; all `BCFFT*=PERIODIC` |
 | No self-field | `TYPE=NONE`; all `BCFFT*=OPEN` is conventional |
+::::
 
 The three axes must use the same boundary value. The boundary attributes set
 mesh periodicity, but they do not change `FFT` into an open solver or `OPEN`
@@ -665,6 +714,7 @@ same `ZEROFACE_MAXSTEPS` convention.
 
 ## Compatibility and selection {#compatibility-selection}
 
+:::: {.table-responsive tabindex="0" role="region" aria-label="Reference table 6"}
 | Goal | Backend and boundaries | Space-charge mode | Cathode correction |
 |---|---|---|---|
 | Disable self-fields | `NONE`; conventionally `OPEN` boundaries | `BINS=NONE` | none |
@@ -677,6 +727,7 @@ same `ZEROFACE_MAXSTEPS` convention.
 | Bunch in a [train of identical bunches](#bunch-trains) | `OPEN` or `P3M`; all `OPEN` | monolithic or binned | none |
 
 : {tbl-colwidths="[25, 24, 20, 31]"}
+::::
 
 Do not select generic `DIRICHLET` for a current production input. Do
 not combine cathode corrections with periodic physics. `P3M` supports only the
@@ -730,6 +781,7 @@ Use `BINS=NONE`, the field-solver default, to disable binning.
 
 ### Parameters {.unnumbered}
 
+:::: {.table-responsive tabindex="0" role="region" aria-label="Reference table 7"}
 | Parameter | Default | Current behavior |
 |---|---:|---|
 | `MAXBINS` | `128` | Number of bins in the initial uniform histogram and upper bound after merging. The real input is converted to an integer; use a positive value. |
@@ -741,6 +793,7 @@ Use `BINS=NONE`, the field-solver default, to disable binning.
 | `DUMPBINSFILE` | `NONE` | JSON output name. Empty or `NONE` disables output; `.json` is appended when missing. |
 | `DUMPBINSFREQ` | `1` | JSON dump frequency in global steps. Must be at least one when file output is enabled. |
 | `TABLEPRINTFREQ` | `10` | Console bin-statistics frequency in global steps. `0` disables it; negative values are rejected. |
+::::
 
 [The parser accepts `VELOCITYZ`, `GAMMAZ`.]{#ug-18-20}
 

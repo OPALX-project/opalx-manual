@@ -1,0 +1,199 @@
+---
+title: "Transverse Matching"
+description: "MATCH attributes, zero-current and coasting-KV covariance matching, and matched distribution launch."
+audience: user
+status: experimental
+last-reviewed: "2026-12-01"
+---
+
+::: {.feature-opalx}
+
+`MATCH` calculates a periodic transverse beam covariance from a named
+[COF result](tracking.qmd#opalx-cof-command). It supports zero current and an
+uncoupled coasting KV model at prescribed current. It creates no particles.
+`DISTRIBUTION, MOMENTS=...` supplies that covariance to the existing beam/source
+initialization, followed by ordinary particle tracking:
+
+`COF` → `MATCH` → `DISTRIBUTION, MOMENTS` → `TRACK` / `RUN`.
+
+The supported calculation is fixed-energy transverse matching in a static
+magnetic `RING`, initially with **one fresh bunch, one beam and one source**.
+It does not solve longitudinal equilibrium, RF matching, periodic dispersion
+or cyclotron radial–longitudinal matching. A finite longitudinal width is an
+initial condition, not a matched longitudinal state. The validated coasting KV
+regime has negligible momentum spread.
+
+## Zero-current match {#match-zero-current}
+
+```opal
+MATCHED: MATCH, ORBIT=ORBIT, MODEEMITTANCES_N={2e-6,7e-6},
+    OUTPUT="matched.json";
+```
+
+`ORBIT` must identify a successful named COF execution. The zero-current solve
+uses its stored return matrix without solving the orbit again. The two
+`MODEEMITTANCES_N` values are positive normalized RMS eigenemittances in metres,
+**without a factor of π**. Their order follows the ascending phases of the
+positive-imaginary eigenvalues, not physical horizontal/vertical plane labels.
+Coupled transverse optics are supported when the modes pass the stability,
+separation and conditioning checks.
+
+The covariance is expressed in the COF section coordinates `(x,px,y,py)`:
+positions in metres and mechanical momenta in `p/(mc)`, rather than slopes.
+Its entries have products of the corresponding coordinate units. MATCH
+normalizes the modes in a local canonical chart, accounting for the section's
+normal magnetic field, and returns the covariance in mechanical coordinates.
+The [matching equations](../physics/linear-transfer-maps.qmd#periodic-transverse-covariance)
+define the periodicity and numerical acceptance checks.
+
+## Coasting KV match {#match-coasting-kv}
+
+```opal
+MATCHED: MATCH, ORBIT=ORBIT, SPACECHARGE=KV, CURRENT=1000,
+    EMITTANCES_N={2e-6,7e-6}, NS=16,
+    FDSTEP={1e-5,1e-5,1e-5,1e-5,1e-5,1e-5}, RICHARDSON=1,
+    MAXIT=128, DAMPING=0.5, OUTPUT="matched-kv.json";
+```
+
+Here `CURRENT` is a prescribed nonnegative coasting current magnitude in
+amperes. `EMITTANCES_N` gives **horizontal and vertical** normalized RMS plane
+emittances, in that order. Do not supply `MODEEMITTANCES_N` in KV mode.
+The 1,000 A value is a formal relativistic-electron benchmark density, not an
+operating-current recommendation.
+
+The self-force depends on the beam widths, so MATCH iterates the covariance
+and the one-turn map until they agree. Each space-charge kick uses the density
+after transport to its location. The external orbit is divided at element-body
+boundaries; each resulting piece, including gaps outside an element body, is
+divided into `NS` equal path-length slices. Each slice applies external
+transport to its centre, a KV kick, and external transport to its end.
+A body split by the observation section has its pieces subdivided separately.
+
+The two external transports are calculated from rays over their respective
+half-slices. They are not matrix square roots. Their integrator and nominal
+time step come from COF. `MATCH.FDSTEP` and `MATCH.RICHARDSON` control their
+finite differences. `NS` changes the space-charge splitting resolution; it
+does not change `TRACK.DT` or the particle integrator.
+
+KV matching currently requires uncoupled transverse motion, a section normal
+aligned with the reference momentum, zero normal magnetic field and identical
+transverse axes at entrance and return. Overlapping element bodies or field
+regions are rejected. These restrictions also apply to field-map elements;
+a successful COF does not establish that a KV transport calculation is eligible.
+
+## MATCH attributes {#match-attributes}
+
+::: {.table-responsive tabindex="0" role="region" aria-label="MATCH attributes"}
+| Attribute | Default | Meaning and constraints |
+|---|---|---|
+| `ORBIT` | required | Successful named COF result, retained in memory; not a JSON filename. |
+| `SPACECHARGE` | `NONE` | `NONE` for zero current; `KV` for the transverse infinite-coasting-beam model. |
+| `MODEEMITTANCES_N` | required for `NONE` | Exactly two positive finite normalized RMS mode eigenemittances [m], ordered by ascending positive-imaginary eigenphase; no π factor. |
+| `EMITTANCES_N` | required for `KV` | Exactly two positive finite normalized RMS plane emittances [m], in x/y order; no π factor. |
+| `CURRENT` | required for `KV` | Explicit finite current magnitude ≥ 0 [A]. It is independent of `BEAM.BCHARGE` and bunch length. |
+| `NS` | `1` | Positive integer number of KV kicks per orbit piece defined above. The complete plan, not each element separately, is limited to 4,096 slices. |
+| `MAXIT` | `128` | Positive integer maximum KV outer iterations; at most 1,000,000. |
+| `DAMPING` | `0.5` | KV Twiss-update fraction in `(0,1]`; it does not guarantee convergence. Unlike COF's Boolean `DAMPING`, this is a real number. |
+| `FDSTEP` | Six values of `1e-3` | KV external-map perturbations in `(x,x',y,y',zeta,delta)` order. Exactly six finite positive amplitudes; positions and zeta [m], slopes and delta dimensionless, delta < 1. |
+| `RICHARDSON` | `1` | KV external-map refinement level, integer `0`–`4`; independent of `NS`. |
+| `OUTPUT` | omitted | Optional exact JSON filename; no extension is added. Explicitly empty names are invalid. |
+:::
+
+`CURRENT`, `EMITTANCES_N`, `NS`, `MAXIT`, `DAMPING`, `FDSTEP` and `RICHARDSON`
+may be set only with `SPACECHARGE=KV`. Global
+[`LINEARTRANSFERMAP*` options](options.qmd#numerical-linear-transfer-maps)
+configure OrbitThreader maps; they do not override COF or MATCH controls.
+
+## Generate and track the distribution {#match-distribution-launch}
+
+This zero-current example assumes `MYRING` and a suitable COF section/seed have
+already been defined. The momentum is for 250 MeV electrons; time steps and
+perturbations must be checked for the selected lattice.
+
+```opal
+DIST: DISTRIBUTION, TYPE=MULTIVARIATEGAUSS, NPARTDIST=256,
+    MOMENTS=MATCHED, SIGMAZ=1e-9, SIGMAPZ=4.902367766e-6;
+SRC: EMISSIONSOURCE, DISTRIBUTION=DIST;
+SOURCES: EMISSIONSOURCELIST=(SRC);
+B0: BEAM, PARTICLE=ELECTRON, CHARGE=-1, PC=0.2505104781131461,
+    NALLOC=256, BCHARGE=1e-15, SOURCES=SOURCES;
+
+ORBIT: COF, LINE=MYRING, BEAM=B0, DT=1.25e-11,
+    MAXPATH=40, MAXSTEPS=100000, TIMEINTEGRATOR="DOP853";
+MATCHED: MATCH, ORBIT=ORBIT, MODEEMITTANCES_N={2e-6,7e-6};
+
+FS: FIELDSOLVER, TYPE=NONE, NX=16, NY=16, NZ=16;
+TRACK, LINE=MYRING, BEAM=B0, DT=1.25e-11, MAXSTEPS=100000;
+    RUN, METHOD="PARALLEL", FIELDSOLVER=FS, TURNS=1;
+ENDTRACK;
+```
+
+For a separate KV run, use the KV MATCH statement above, change the distribution
+to `TYPE=KV`, and replace the field-solver definition with
+`FS: FIELDSOLVER, TYPE=KV, CURRENT=1000;`. The MATCH and FIELDSOLVER currents
+must be identical. KV sampling and a KV field solver are both required for a
+KV match; mixing it with a Gaussian sampler or a PIC solver is rejected.
+
+`MOMENTS` accepts `MULTIVARIATEGAUSS` or `KV` and is resolved at TRACK setup, so distribution/source definitions may
+precede COF and MATCH. It replaces the transverse widths and **all** user
+correlation inputs, including `CORR`. Explicit positive finite `SIGMAZ` [m]
+and `SIGMAPZ` [p/(mc)] remain the initial orbit-local longitudinal RMS widths.
+Their initial block is uncorrelated with the section's transverse block;
+conversion to a common-time sampling frame can introduce required correlations.
+No periodic dispersion correlations are added. Finite transverse momenta also
+contribute to the total momentum magnitude, so `SIGMAPZ` alone is not an exact
+total-momentum-spread specification.
+
+The multivariate Gaussian sampler retains its fixed three-sigma latent-variable
+cutoff and rescales the latent variance so the requested covariance is the
+population covariance after cutoff. KV instead samples a four-dimensional
+shell; its two longitudinal variables are independent uniform draws scaled to
+the requested RMS widths. Neither sampler forces a finite sample's covariance
+to equal the population target exactly.
+
+The initial MOMENTS interface requires `EMITTED=FALSE`, a positive integer
+`NPARTDIST`, `EMISSIONMODEL=NONE`, source `T0=0`, `EKIN=0` and zero source
+position/momentum offsets (`R0X/R0Y/R0Z`, `P0X/P0Y/P0Z`).
+Emission/image-plane corrections, restart, an already populated bunch,
+decay/global processes and `SPECTRALTUNES` are unsupported. Each such TRACK
+permits one RUN. Beam charge assignment and count allocation remain in the
+ordinary beam/source interface. KV additionally excludes spin tracking because
+the RMS force model does not provide physical self E/B fields for spin motion.
+
+## Results, tunes and reuse {#match-results}
+
+Each named MATCH retains its own snapshot of the COF execution. TRACK checks
+the live lattice configuration, species, charge, mass and reference momentum
+before launch. An identical RING redeclaration is accepted. Changed fields,
+geometry, placement, apertures or member order require fresh COF and MATCH.
+Loaded field-map identity is retained; editing a cached map file alone does not
+reload it. A later COF or MATCH execution does not update an older snapshot. If
+`INITIALORBIT` is also supplied, it must identify the COF execution used by
+MATCH. Use `ZSTART=0`; explicit TRACK `T0` must agree with that result.
+
+Console reports require `--info 4` or higher. Covariance entries display six
+significant digits, with magnitudes below double epsilon shown as zero; JSON
+retains full numerical precision. The
+[MATCH JSON reference](../reference/file-formats.qmd#match-result-json)
+describes schema version 1 for zero current and version 2 for KV.
+COF and MATCH share atomic output replacement and input-file protection:
+main/CALL input aliases cannot be used as output; a failed solve or write
+preserves the previous file. A failed rerun invalidates that command's in-memory
+result, even if an older output file remains.
+
+`mode_fractional_phases` are positive-imaginary eigenphases, not full tunes.
+Zero-current modes are phase-sorted; KV values are labelled x/y. The physical
+fractional tune can be a reported phase or its complement. COF full tunes
+describe the external, zero-current lattice; they are not KV-depressed tunes.
+Generic full-tune phase winding is not provided for the finite-current MATCH map.
+
+Validate a matched launch with enough particles, complete same-section return
+samples and a tracking-step convergence study. A reference turn may end before
+all particles have returned to the observation plane. A small MATCH residual
+establishes numerical covariance self-consistency, not nonlinear beam equilibrium,
+collective envelope stability or particle-tracking accuracy. Check `COF.DT`,
+finite differences, `NS` and `TRACK.DT` independently. Population-scale accuracy
+and work of the default boundary refinement remain to be established; use
+negligible momentum spread for the presently validated transverse KV model.
+
+:::

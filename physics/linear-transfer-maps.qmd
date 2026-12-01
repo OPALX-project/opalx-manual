@@ -6,6 +6,16 @@ status: experimental
 last-reviewed: "2026-09-07"
 ---
 
+```{=html}
+<style>
+#quarto-document-content mjx-container[display="true"] {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+</style>
+```
+
 ::: {.feature-opalx}
 
 `OPTION, ENABLELINEARTRANSFERMAPS=TRUE` enables numerical linear maps during
@@ -153,7 +163,7 @@ $$
 M_{\mathrm{total}}=M_N\cdots M_2M_1.
 $$
 
-The combined matrix and diagnostics are printed to stdout. For a periodic
+The combined matrix and diagnostics are printed at `--info 1` or higher. For a periodic
 reference pass this is a same-section return map, not proof of a closed orbit.
 Element attachments can be traversed
 with `OpalBeamline::getLinearTransferMapsInReferenceOrder()`; that traversal
@@ -173,13 +183,134 @@ a shared overlap segment enters the product once.
 This representation retains the six mechanical slope coordinates
 $(x,x',y,y',\zeta,\delta)$ and the entrance/exit reference frames. It does not
 change the ray integrator, Richardson refinement, field-support selection or
-section-crossing rules. First-order TPS storage does not enable higher-order
-particle-map tracking or split-operator space-charge tracking.
+section-crossing rules. Ordinary TRACK/RUN still integrates particles through
+fields rather than applying these stored polynomials. Nonlinear map construction,
+normal-form analysis and GPU batch map evaluation are not input-command features.
+The separate [coasting-KV MATCH calculation](#periodic-transverse-covariance)
+composes linear external transports and self-field kicks; it does not turn the
+OrbitThreader diagnostic maps into a polynomial particle tracker.
 
 For the fixed-energy COF return map, the four-dimensional TPS chart instead uses
 $(x,p_x,y,p_y)$ with mechanical momenta in $p/(mc)$. Its physical Jacobian is
-passed to the existing LAPACK eigenanalysis. The Newton QR solve, stability
-criteria and full-tune trajectory analysis retain their existing definitions.
+passed to LAPACK eigenanalysis. The separate four-coordinate Newton QR solve
+and full-tune trajectory analysis retain their own definitions. The six-coordinate
+input-difference solve uses TPS LU factorization; it is not the COF Newton system.
+Maps retain their entrance/exit charts and reference frames, so incompatible
+composition is rejected. The complete pass is a value-owned snapshot; replacing
+live element attachments does not update previously retained optics.
+
+## Periodic transverse covariance {#periodic-transverse-covariance}
+
+The [MATCH command](../user-guide/matching.qmd) uses the external closed orbit
+from COF to define the section and reference energy. Write
+$v=(x,p_x,y,p_y)^T$ and $v_1=Mv_0$ for the zero-current section map. A
+positive-definite covariance with prescribed normalized RMS mode emittances
+is periodic when
+
+$$
+\Sigma=M\Sigma M^T.
+$$
+
+Mechanical momenta are not generally canonical. With $\kappa=q c/\mathcal E_0$,
+where $q$ is charge in elementary-charge units and $\mathcal E_0$ is rest energy
+in eV, the local section transformation is
+
+$$
+\begin{aligned}
+\pi_x&=p_x-\frac{\kappa B_z}{2}y,\\
+\pi_y&=p_y+\frac{\kappa B_z}{2}x.
+\end{aligned}
+$$
+
+Here $B_z$ is the magnetic field normal to the section. The canonical map
+$C M C^{-1}$ is analyzed and its eigenvectors are symplectically normalized.
+The prescribed mode emittances weight the normalized basis; the covariance is
+then converted back to mechanical coordinates. Mode order is ascending
+positive-imaginary eigenphase, not horizontal/vertical order. Stable but
+negative-signature modes can be retained; marginal, nearly degenerate,
+unstable or poorly conditioned modes are rejected.
+
+Zero-current checks use relative Frobenius ceilings of $10^{-7}$ for
+symplecticity, covariance periodicity and mode normalization, with the COF
+coordinate scales applied where appropriate. Mode phases must be separated
+from each other, zero and one half by more than $10^{-6}$ turns. Relative
+kinetic-energy drift must not exceed $10^{-8}$. These checks establish numerical
+consistency; they do not estimate field-map or integration error.
+
+### Self-consistent coasting KV model {#coasting-kv-matching}
+
+For uncoupled transverse optics, an infinite coasting KV beam has linear
+internal defocusing. Let $X=\sqrt{\Sigma_{xx}}$, $Y=\sqrt{\Sigma_{yy}}$ be RMS
+widths in metres, $U=\beta\gamma$, and $I\geq0$ the prescribed current magnitude.
+Define
+
+$$
+ \begin{aligned}
+ I_A&=\frac{4\pi\epsilon_0mc^3}{|q_{\rm SI}|},&
+ K&=\frac{2I}{I_A U^3},\\
+ S_x&=\frac{K}{2X(X+Y)},& S_y&=\frac{K}{2Y(X+Y)}.
+ \end{aligned}
+$$
+
+The physical charge $q_{\rm SI}$ is in coulombs in this definition of $I_A$;
+$K$ is dimensionless and $S_i$ has units $\mathrm m^{-2}$. KV boundary radii
+are $2X,2Y$. The inputs specify RMS emittances, without a factor of π.
+
+For a path-length slice $\ell$, the map applies two separately calculated
+external half-slice transports around the midpoint kick
+
+$$
+ \begin{aligned}
+ \pi_x^+&=\pi_x^-+\ell U S_x x,\\
+ \pi_y^+&=\pi_y^-+\ell U S_y y.
+ \end{aligned}
+$$
+
+The widths used in $S_x,S_y$ come from the covariance transported to that
+midpoint. Thus the composed one-turn map depends on the entrance covariance:
+
+$$
+ \Sigma=M(\Sigma)\,\Sigma\,M(\Sigma)^T.
+$$
+
+An outer iteration transports the current covariance, solves the frozen-map
+linear matching problem and damps the resulting Twiss beta/alpha update.
+Reconstructing the remaining Twiss parameter preserves each prescribed x/y
+plane emittance. Convergence requires a fresh final transport, with both the
+periodicity and frozen-map update residuals below $10^{-8}$ in the metric
+
+$$
+ \begin{gathered}
+ r(A,\Sigma)=\frac12\left\|D^{-1}(A-\Sigma)D^{-1}\right\|_F,\\
+ D=\operatorname{diag}\!\left(\sqrt{\Sigma_{ii}}\right).
+ \end{gathered}
+$$
+
+The external maps use fixed-arrival, fixed-momentum-offset section coordinates;
+they are not obtained by setting the longitudinal canonical momentum of a
+common-time six-dimensional covariance to zero. `NS` refines the Strang
+splitting independently of COF's ray time step and finite-difference amplitudes.
+Actual external ray transport is computed over each half-slice, rather than
+taking a matrix square root of a whole-element map.
+
+The supported model has constant reference energy/current, uncoupled planes,
+reference-aligned sections, zero normal magnetic field and identical entrance/
+return axes. Overlapping bodies or field regions are rejected. It supplies no
+longitudinal self-force or finite-bunch equilibrium. Normal-mode analysis of
+a general six-dimensional finite bunch is not part of this interface.
+
+The optional [KV particle solver](../user-guide/field-solver/index.qmd#solver-kv)
+recomputes its linear transverse force from the sampled beam's current moments.
+It uses the same prescribed coasting current as MATCH; macroparticle weights
+and bunch length do not infer that current. This RMS force closure is not a
+three-dimensional mesh solve or a physical self-field model for spin tracking.
+
+Stable frozen particle modes and a periodic covariance do not prove collective
+envelope stability. Nor does a small covariance residual establish preservation
+of a finite-amplitude particle distribution. Check particle step size,
+sampling statistics, complete section returns, momentum spread and splitting
+resolution separately. COF full tunes remain the zero-current external tunes;
+KV MATCH reports fractional eigenphases of its self-consistent frozen map.
 
 ## Geometry, fringe support and ring return {#fringe-geometry-ring-return}
 
@@ -260,11 +391,13 @@ This is a **documentation comparison**, not an executed numerical code-to-code
 benchmark. The conclusions below concern distinct models, not interchangeable
 predictions for an arbitrary finite fringe field.
 
+::: {.table-responsive tabindex="0" role="region" aria-label="Linear map reference table 1"}
 | Code and primary source | Geometry and fringe treatment | Relevant cross-check |
 |---|---|---|
 | [MAD-X element definitions](https://github.com/MethodicalAcceleratorDesign/MAD-X-User-Manual/blob/master/elements.tex), SBEND and DIPEDGE | SBEND length is the design arc; DIPEDGE is a zero-length edge correction. Fringe focusing does not add circumference. | Hard-edge and convention-matched thin-edge maps; not a distributed-overlap oracle. |
 | [Bmad manual, 4 August 2026](https://www.classe.cornell.edu/bmad/bmad-manual-2026-08-04.pdf), §§5.13, 5.16, 5.18 | Element length is separate from field-map extent. `field_overlaps` associates a source extending past its ends with other elements. | Closest architectural analogue; use a supported integration method with the same distributed field. `bmad_standard` tracking ignores field maps. |
 | [MaryLie 3.0 manual, December 2003](https://www.physics.umd.edu/dsat/docs/MaryLieMan.pdf), §§6.7, 6.31 | Separate entrance/body/exit maps; `arc` supplies geometry bookkeeping for imported maps. The manual warns about hard-edge fringe approximations and recommends GENMAP for realistic treatment. | Independent map-formalism and edge-model comparison; these sections do not establish automatic distributed-field overlap handling. |
+:::
 
 The CERN CAS treatment likewise factors a finite fringe transport into body/drift
 transport and an edge correction referred to a fixed boundary; a fringe correction
@@ -579,10 +712,12 @@ $T=\operatorname{diag}(1,u_0,1,u_0)$ and $u_0=p/(mc)$ from the actual BEAM.
 DOP853 tracking at $\Delta t=5\times10^{-12}$ s and central differences
 $h_x=h_y=3\times10^{-5}$ m, $h_{u_x}=h_{u_y}=u_0(3\times10^{-5})$, gives:
 
+::: {.table-responsive tabindex="0" role="region" aria-label="Linear map reference table 2"}
 | Principal fractional mode | Analytic | Tracked |
 |---|---:|---:|
 | Horizontal | 0.229892430867 | 0.229892431493 |
 | Vertical | 0.310463602980 | 0.310463603175 |
+:::
 
 The maximum slope-matrix entry error, with positions scaled by 1 m, is
 $6.32\times10^{-9}$; maximum eigenvalue-modulus error is $5.13\times10^{-10}$.
@@ -720,7 +855,8 @@ $$
 Here $\boldsymbol\pi_i$ is the full local normalized momentum, not a deviation.
 This rigid change preserves distances, momentum norms and the distribution's
 local correlations. It does not modify the integration algorithm or establish
-space-charge equilibrium. The reference remains the solved state even when the
+space-charge equilibrium. MATCH separately prepares the covariance and sampling
+projection described in the [matching model](#periodic-transverse-covariance). The reference remains the solved state even when the
 finite sample has a nonzero centroid. Scalar frame construction occurs on the
 host; particle kernels continue using the existing local frame and device views.
 All MPI ranks receive the same launch state; no new particle reduction is needed.
@@ -814,10 +950,12 @@ Both cases use the same seven timestep levels, derivative-step sweep, trim
 coils, displaced-launch check and 0.1 mm spectral excitation described above.
 The finest solutions are:
 
+::: {.table-responsive tabindex="0" role="region" aria-label="Linear map reference table 3"}
 | Kinetic energy [MeV] | Radius [m] | $p_r/(mc)$ | Radius change on final timestep halving |
 |---:|---:|---:|---:|
 | 399.995 | 4.0203122462 | 0.1966177730 | 2.0 nm |
 | 590 | 4.4014800681 | 0.2101917477 | 16.5 nm |
+:::
 
 Both displaced starts recover the same orbit within $10^{-9}$ in coordinate
 units. Fresh closure residuals remain below $10^{-10}$ and finest-step relative
@@ -830,12 +968,14 @@ per nominal turn and 100 nominal turns. The legacy Lomb estimator applied to
 the old-OPAL signals gives the following comparison on the **legacy frequency
 axis**, with spacing 0.0025:
 
+::: {.table-responsive tabindex="0" role="region" aria-label="Linear map reference table 4"}
 | Energy [MeV] | Mode | Map phase, converted | OPALX spectral | Old OPAL spectral |
 |---:|:---|---:|---:|---:|
 | 399.995 | Radial | 1.488155 | 1.4875 | 1.4875 |
 | 399.995 | Vertical | 0.872986 | 0.8725 | 0.8725 |
 | 590 | Radial | 1.326722 | 1.3275 | 1.3275 |
 | 590 | Vertical | 1.173548 | 1.1725 | 1.1725 |
+:::
 
 All four map-to-spectral differences are smaller than half a frequency bin.
 Eigenvector weights identify the planes in this uncoupled median-plane case;

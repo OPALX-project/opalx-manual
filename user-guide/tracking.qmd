@@ -1,9 +1,9 @@
 ---
 title: "Tracking"
-description: "Configure TRACK and the static-ring COF command in OPALX, or retained legacy OPAL tracking."
+description: "Configure TRACK, static-ring COF and transverse MATCH in OPALX, or retained legacy OPAL tracking."
 audience: user
 status: current
-last-reviewed: "2026-09-10"
+last-reviewed: "2026-11-26"
 ---
 
 {{< include ../includes/user-guide-audit.qmd >}}
@@ -161,8 +161,10 @@ RUN, METHOD="PARALLEL", FIELDSOLVER=FS1,
 `MIDPOINT` is the default OPALX ordering. `PRESTEP` reproduces the historical
 OPAL space-charge sampling point: the gathered self-fields are carried with
 their particles through the first half drift and then combined with external
-fields evaluated at the midpoint. Both values use the same particle deposition,
-Poisson solver, Green function, Boris momentum update, and position drifts.
+fields evaluated at the midpoint. For PIC solvers both values use the same particle deposition, Poisson solver,
+Green function, Boris momentum update and position drifts. With
+[`TYPE=KV`](field-solver/index.qmd#solver-kv), the update evaluates the analytic
+RMS force instead of depositing charge and solving Poisson's equation.
 
 The option applies to normal parallel bunch tracking on a `LINE` or `RING`; it
 is not specific to cyclotrons. It has no physical effect when
@@ -172,11 +174,16 @@ change and repeat the timestep-convergence study for the observables of interest
 ### Analytic-ring boundary refinement {#ring-boundary-refinement}
 
 Compatible analytic `RING` lattices use spatial device field selection. With
-`FIELDSOLVER, TYPE=NONE`, eligible bare runs also subdivide a shared Boris step
-at element support boundaries, with or without `TURNS`. The ordinary element
+`FIELDSOLVER, TYPE=NONE` or `TYPE=KV`, eligible runs also subdivide a shared
+Boris step at element support boundaries, with or without `TURNS`. The ordinary element
 kernels and Boris kick remain on the device. A rejected trial repeats the
-uncommitted first drift at a smaller duration. This refinement is restricted
-to bare tracking; space-charge runs retain the ordinary Boris/PIC step sequence.
+uncommitted first drift at a smaller duration. KV retries recompute the beam
+moments and analytic force; mesh PIC solvers retain fixed nominal steps.
+Population-scale accuracy and bounded work of default KV refinement remain to
+be established. Check envelope preservation as well as runtime; switching to
+fixed steps does not itself establish correct hard-edge transport.
+KV additionally requires the [static magnetic MATCH restrictions](matching.qmd#match-coasting-kv);
+RF elements in the geometry list below apply only to eligible bare tracking.
 See the [numerical method](../physics/overview/index.qmd#ring-boris-pic).
 
 
@@ -192,11 +199,13 @@ Boundary refinement currently requires:
   components. RF fields use the ordinary device kernel at each substep's
   physical midpoint; their explicit time-model phase is retained.
 - One particle container, positive `DT`, completed emission, and no spin.
-- `FIELDSOLVER, TYPE=NONE`, with no binning or one fixed bin
-  (`MAXBINS=1`, `ADAPTIVEBINNING=FALSE`). Bin file and console-table output must
-  be disabled.
-- `OPTION, REPARTFREQ=0, CHECKPOINTFREQ=0`: no periodic ORB repartitioning or
-  checkpoint output; checkpoint restarts also retain fixed steps.
+- Either `FIELDSOLVER, TYPE=NONE`, with no binning or one fixed bin
+  (`MAXBINS=1`, `ADAPTIVEBINNING=FALSE`), or the matched analytic `TYPE=KV`
+  solver. NONE bin file and console-table output must be disabled; its
+  `OPTION.REPARTFREQ` must be zero. KV accepts no mesh or binning settings.
+- `OPTION, CHECKPOINTFREQ=0`: positive checkpoint frequencies and checkpoint
+  restarts retain fixed nominal steps. This applies even when no checkpoint
+  is reached during the run.
 - No image-charge correction and no fixed Cartesian domain.
 ::::::
 
@@ -336,6 +345,19 @@ tracking communication object.
 :::
 
 ::: {.feature-opalx}
+## Transverse matching command {#opalx-match-command}
+
+`MATCH` computes a periodic transverse covariance from a successful named COF.
+It supports zero current and the restricted coasting KV model at prescribed
+current. The [Transverse Matching chapter](matching.qmd) gives all attributes,
+coordinate conventions, distribution initialization and tracking restrictions.
+
+COF finds the external closed orbit; MATCH determines second moments; ordinary
+TRACK/RUN advances the sampled particles. These are separate calculations.
+`OPTION, ENABLELINEARTRANSFERMAPS` is not required to run COF or MATCH.
+:::
+
+::: {.feature-opalx}
 ## Closed-orbit command {#opalx-cof-command}
 
 `COF` finds a four-dimensional, fixed-energy orbit of a **static magnetic RING**.
@@ -358,7 +380,7 @@ for a 72 MeV proton: BEAM `ENERGY` is **total energy in GeV**, not kinetic energ
 Existing BEAM requirements (`NALLOC`, `SOURCES`, etc.) still apply, but COF does
 not load or emit the linked source distributions.
 
-### Tracking controls on COF
+### Tracking controls on COF {#cof-tracking-controls}
 
 ::: {.table-responsive tabindex="0" role="region" aria-label="COF tracking controls"}
 | Attribute | Default | Meaning |
@@ -382,7 +404,7 @@ orbit and ignores misalignments; tracked fields retain native misalignments.
 The user must choose a meaningful section and sufficiently small `DT`, especially
 for self-intersecting trajectories.
 
-### Solver controls on COF
+### Solver controls on COF {#cof-solver-controls}
 
 ::: {.table-responsive tabindex="0" role="region" aria-label="COF solver controls"}
 | Attribute | Default | Meaning |
@@ -434,7 +456,16 @@ results require distinct output filenames. No filename extension is added. A suc
 solve replaces an existing result using a temporary file in the same directory;
 a failed solve or write leaves the previous result intact. The destination
 directory must allow temporary-file creation and replacement. An explicitly
-empty `OUTPUT` filename is invalid.
+empty `OUTPUT` filename is invalid. Main input files and all successfully opened
+`CALL` files are protected, including relative, symbolic-link and hard-link
+aliases. Replacement preserves an existing result's group and ordinary
+permission bits; new files use the process umask. COF and MATCH use the same
+[output-publication rules](../reference/file-formats.qmd#cof-result-json).
+
+COF's `DT`, `TIMEINTEGRATOR`, `FDSTEP` and solver settings are local to that
+command. Global `LINEARTRANSFERMAP*` options select OrbitThreader maps, not COF.
+A converged orbit need not have stable transverse modes: MATCH requires the
+additional stable-mode and covariance checks.
 
 COF uses the command-line `--info` level for its console report. Level 4 shows
 the `One-turn-matrix` with labelled rows and columns in scientific notation,
@@ -497,10 +528,13 @@ TRACK, LINE=MYRING, BEAM=B0, INITIALORBIT=ic,
 ENDTRACK;
 ```
 
-TRACK checks the lattice name, particle species, mass, charge and reference
-momentum against the stored result. Keep the lattice and field definitions
-unchanged between solve and handover; recompute COF after changing them. The
-name check does not detect changes to fields or geometry under the same name.
+TRACK checks the live lattice configuration as well as the lattice name,
+particle species, mass, charge and reference momentum. Changes to fields,
+geometry, placement, apertures or member order require a fresh COF, and a fresh
+MATCH when its covariance is used. Repeating an identical RING declaration is
+accepted; preparation-assigned membership tags do not constitute a lattice edit.
+The outer sequence must remain a RING. Stored results are snapshots, not live
+views of later lattice edits.
 TRACK inherits the COF time; an explicit conflicting `T0` is an error.
 `INITIALORBIT` refers to the result held in memory by that named command; it
 does not read a JSON file.

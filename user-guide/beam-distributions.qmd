@@ -7,6 +7,17 @@ last-reviewed: "2026-10-21"
 body-classes: "opalx-sidebar-page-toc"
 ---
 
+```{=html}
+<style>
+#quarto-document-content mjx-container[display="true"] {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+</style>
+```
+
+
 {{< include ../includes/user-guide-audit.qmd >}}
 
 
@@ -45,6 +56,7 @@ Offsets are applied after sampling. Position uses metres, momentum uses
 dimensionless normalized momentum $\boldsymbol{p}/mc=\boldsymbol{\beta}\gamma$,
 and time uses seconds.
 
+::: {.table-responsive tabindex="0" role="region" aria-label="Reference table 1"}
 | Parameter | Default | Meaning and constraints |
 |---|---:|---|
 | `DISTRIBUTION` | required | Previously defined `DISTRIBUTION` name. |
@@ -59,6 +71,7 @@ and time uses seconds.
 | `ZEROFACE_MAXSTEPS` | `0` | Non-negative correction-step limit; `0` means unlimited. |
 
 : {tbl-colwidths="[30, 15, 55]"}
+:::
 
 `ZEROFACE_R0Z` and `SHIFTED_GREENS_FUNCTION` are mutually exclusive. A run can
 activate at most one source plane by either method.
@@ -89,21 +102,25 @@ may use the same distribution, each with independent offsets and start time.
 name: DISTRIBUTION, TYPE=distribution_type, ...;
 ```
 
-OPALX accepts exactly `UNIFORM`, `GAUSS`, `MULTIVARIATEGAUSS`, `FLATTOP`,
-`OPALFLATTOP`, `FROMFILE`, and `EMITTEDFROMFILE`.
+OPALX accepts `UNIFORM`, `GAUSS`, `MULTIVARIATEGAUSS`, `FLATTOP`,
+`OPALFLATTOP`, `FROMFILE`, `EMITTEDFROMFILE`, and the matched transverse `KV`
+sampler. `KV` requires a named MATCH result; it is not the spatial `UNIFORM`
+ellipsoid.
 
 [The legacy OPAL types `BINOMIAL`, `GAUSSMATCHED`, `MULTIGAUSS`, `GUNGAUSSFLATTOPTH`, and `ASTRAFLATTOPTH` are unavailable in the current OPALX version. The legacy `NONEQUIL` emission model and laser-image distribution attributes are also unavailable.]{#ug-17-02}
 
 ### Available input parameters {.unnumbered}
 
+::: {.table-responsive tabindex="0" role="region" aria-label="Reference table 2"}
 | Parameter | Default / unit | Used by | Runtime effect |
 |---|---|---|---|
-| `TYPE` | required | all | Selects one of the seven types above. |
+| `TYPE` | required | all | Selects one of the eight types above. |
 | `NPARTDIST` | `0`, particles | all | Requested macroparticle count. Use a positive integer except where `EMITTEDFROMFILE` explicitly selects all file records. |
 | `FNAME` | empty, path | file types | [Input particle file. A relative name is first checked in the working directory; if absent, it is checked relative to the OPALX input file directory.]{#ug-17-03} |
 | `SIGMAX`, `SIGMAY`, `SIGMAZ` | `0 m` | `UNIFORM`; Gaussian types; transverse flat-top types | Ellipsoid semi-axes for `UNIFORM`, Gaussian widths, or transverse flat-top semi-axes. |
 | `SIGMAPX`, `SIGMAPY`, `SIGMAPZ` | `0`, $\beta\gamma$ | Gaussian types | RMS normalized-momentum widths. |
-| `CORR` | empty array | `MULTIVARIATEGAUSS` | Fifteen off-diagonal correlation coefficients. |
+| `CORR` | empty array | `MULTIVARIATEGAUSS` | Fifteen off-diagonal correlation coefficients; overwritten when `MOMENTS` is supplied. |
+| `MOMENTS` | omitted | `MULTIVARIATEGAUSS`, `KV` | Named MATCH result, resolved at TRACK setup. Replaces transverse widths and all correlation inputs; retains positive finite `SIGMAZ` [m] and `SIGMAPZ` [p/(mc)]. See [matched launch](matching.qmd#match-distribution-launch). |
 | `SIGMAT` | `0 s` | flat-top types; optional emitted-file window | Default RMS width for both pulse edges. |
 | `TPULSEFWHM` | `0 s` | flat-top types; optional emitted-file window | Full pulse width at half maximum. |
 | `TRISE`, `TFALL` | `0 s` | flat-top types; optional emitted-file window | Edge times; a positive value overrides the corresponding `SIGMAT`. |
@@ -115,6 +132,7 @@ OPALX accepts exactly `UNIFORM`, `GAUSS`, `MULTIVARIATEGAUSS`, `FLATTOP`,
 | `CUTOFFX`, `CUTOFFY` | `3`, $\sigma$ | `GAUSS` | Semi-axes of the elliptical cut on $(x,y)$ in units of $\sigma_x$, $\sigma_y$. `0` disables the cut. Ignored by `MULTIVARIATEGAUSS`. |
 | `CUTOFFPX`, `CUTOFFPY`, `CUTOFFPZ` | `3`, $\sigma$ | `GAUSS` | Semi-axes of the elliptical cut on $(p_x,p_y)$ and the per-axis cut on $p_z$, in units of the momentum widths. `0` disables the cut. Ignored by `MULTIVARIATEGAUSS`. |
 | `CORRX`, `CORRY`, `CORRZ`, `CORRT` | `0` | none currently | [**Accepted but currently ignored; use `CORR` with `MULTIVARIATEGAUSS`.**]{#ug-17-05} |
+:::
 
 Non-file distributions require `PC`, `ENERGY`, or `GAMMA` on `BEAM`.
 `FROMFILE` and `EMITTEDFROMFILE` contain absolute normalized momenta and reject
@@ -185,6 +203,7 @@ to zero; no artificial spread is introduced, and momentum spreads remain as
 specified. Older builds may produce non-finite samples for zero spatial widths
 (see [issue #617](https://github.com/OPALX-project/OPALX/issues/617)).
 
+::: {.table-responsive tabindex="0" role="region" aria-label="Reference table 3"}
 | Use | Parameters |
 |---|---|
 | Count | `NPARTDIST` (positive integer) |
@@ -192,6 +211,7 @@ specified. Older builds may produce non-finite samples for zero spatial widths
 | Momentum | `SIGMAPX`, `SIGMAPY`, `SIGMAPZ` |
 | Cutoffs | `CUTOFFX`, `CUTOFFY`, `CUTOFFLONG`, `CUTOFFPX`, `CUTOFFPY`, `CUTOFFPZ` |
 | Source | `R0*`, `P0*`, `T0`; `EMISSIONMODEL=NONE` only |
+:::
 
 ```text
 G: DISTRIBUTION, TYPE=GAUSS, NPARTDIST=10000,
@@ -219,11 +239,13 @@ $$
 $\Sigma=DCD=LL^T$, then applies the Cholesky factor $L$ to independent normal
 samples. $C$ must be symmetric positive definite.
 
+::: {.table-responsive tabindex="0" role="region" aria-label="Reference table 4"}
 | Use | Parameters |
 |---|---|
 | Count and widths | `NPARTDIST`, all six `SIGMA*` values |
 | Coupling | `CORR` with exactly 15 values |
 | Source | `R0*`, `P0*`, `T0`; `EMISSIONMODEL=NONE` only |
+:::
 
 The array is the upper triangle in this order:
 
@@ -241,9 +263,13 @@ MG: DISTRIBUTION, TYPE=MULTIVARIATEGAUSS, NPARTDIST=10000,
     CORR={0.2,0,0,0,0, 0,0,0,0, 0,0,0, 0,0,0};
 ```
 
-[Sampling truncates each coordinate independently at internally fixed
-three-sigma bounds; the `CUTOFF*` attributes are ignored, and no phase-space
-adjustment is applied. `T0 > 0` produces one delayed injection, as for `GAUSS`.]{#ug-17-08}
+[Without `MOMENTS`, sampling retains its internally fixed three-sigma bounds;
+the `CUTOFF*` attributes are ignored and no phase-space adjustment is applied.
+`T0 > 0` produces one delayed injection, as for `GAUSS`.]{#ug-17-08}
+With [MOMENTS](matching.qmd#match-distribution-launch), MATCH supplies the
+covariance and all correlations. Latent variances are normalized after the
+cutoff to recover the prescribed population covariance; finite samples are
+not whitened. Such a matched source requires `T0=0`.
 
 ### `FLATTOP` {#flattop}
 
@@ -255,11 +281,13 @@ x=a\sqrt{u}\cos(2\pi v),\qquad
 y=b\sqrt{u}\sin(2\pi v),\qquad u,v\sim U(0,1).
 $$
 
+::: {.table-responsive tabindex="0" role="region" aria-label="Reference table 5"}
 | Use | Parameters |
 |---|---|
 | Required | `NPARTDIST>0`, `EMITTED=TRUE`, `SIGMAX`, `SIGMAY` |
 | Pulse | `SIGMAT` or `TRISE`/`TFALL`, `TPULSEFWHM`, `CUTOFFLONG` |
 | Source | `T0`, `R0*`, `P0*`, `EKIN`; `EMISSIONMODEL=NONE` or `ASTRA` |
+:::
 
 For a positive `TRISE` or `TFALL`, OPALX converts the corresponding input edge
 time to an RMS width using
@@ -297,12 +325,14 @@ FT: DISTRIBUTION, TYPE=FLATTOP, NPARTDIST=10000, EMITTED=TRUE,
 precomputes a globally sorted inventory of particle birth times. This gives an
 exact requested inventory and OPAL-compatible pulse centering.
 
+::: {.table-responsive tabindex="0" role="region" aria-label="Reference table 6"}
 | Use | Parameters |
 |---|---|
 | Required | All `FLATTOP` parameters; `NPARTDIST>0` and `EMITTED=TRUE` are enforced |
 | Resolution | `EMISSIONSTEPS` |
 | Modulation | `FTOSCAMPLITUDE`, `FTOSCPERIODS` |
 | Source | `T0`, `R0*`, `P0*`, `EKIN`; `EMISSIONMODEL=NONE` or `ASTRA` |
+:::
 
 On the flat interval, birth-time density is proportional to
 
@@ -326,11 +356,13 @@ OFT: DISTRIBUTION, TYPE=OPALFLATTOP, NPARTDIST=10000, EMITTED=TRUE,
 `FROMFILE` reads an injected 6D sample. Set a positive `NPARTDIST`; OPALX uses
 at most that many records from the beginning of the file.
 
+::: {.table-responsive tabindex="0" role="region" aria-label="Reference table 7"}
 | Use | Parameters |
 |---|---|
 | Required | `FNAME`, positive `NPARTDIST` |
 | Source | `R0*`, `P0*`, `T0`; `EMISSIONMODEL=NONE` only |
 | Beam | Omit `PC`, `ENERGY`, and `GAMMA` |
+:::
 
 The first non-comment line is the declared count, the second is a header, and
 exactly that many data rows must follow. Header order is arbitrary but must
@@ -368,6 +400,7 @@ opens `FNAME`, so the file must be on a file system that all ranks can read.
 `EMITTEDFROMFILE` reads either legacy old-OPAL emitted records or explicit
 spacetime records and releases them at per-record birth times.
 
+::: {.table-responsive tabindex="0" role="region" aria-label="Reference table 8"}
 | Use | Parameters |
 |---|---|
 | Required | `FNAME`; `NPARTDIST=0` selects all records, otherwise it selects a prefix |
@@ -375,6 +408,7 @@ spacetime records and releases them at per-record birth times.
 | Optional window | `EMITTED=TRUE` plus flat-top pulse parameters |
 | Source | `R0*`, `P0*`, `T0`; `EMISSIONMODEL=NONE` only |
 | Beam | Omit `PC`, `ENERGY`, and `GAMMA` |
+:::
 
 Legacy rows are positional: `x px y py t pz [bin]`. The positive-integer `bin`
 column is optional. A legacy file may use a leading count and header, or a
@@ -430,6 +464,26 @@ birth times. `EMISSIONSTEPS` controls only the preferred tracker step during
 the span; a particle born inside a step receives the remaining fractional
 step.
 
+### `KV` {#kv}
+
+`KV` samples a transverse four-dimensional shell whose second moments come
+from `MOMENTS`. Its transverse spatial projection is the uniform ellipse of
+the coasting KV model. Longitudinal position and momentum are independent
+uniform draws with the prescribed positive RMS widths; this is not a matched
+longitudinal distribution.
+
+```opal
+D: DISTRIBUTION, TYPE=KV, NPARTDIST=4096,
+    MOMENTS=MATCHED, SIGMAZ=1e-9, SIGMAPZ=1e-8;
+```
+
+The x/y plane emittances and correlations belong to MATCH, not to a new set of
+sampler fit parameters. A KV MATCH requires a KV sampler and a KV field solver
+with the same prescribed current. The one-fresh-bunch/source, instantaneous
+injection and static magnetic RING restrictions are given in
+[Transverse Matching](matching.qmd). Finite-sample covariance fluctuates;
+the sampler does not whiten the particle cloud.
+
 {{< pagebreak >}}
 
 ## Reproducibility and current limitations {#reproducibility-limitations}
@@ -440,7 +494,7 @@ as the sum of the source distributions' particle counts.
 
 [Current limitations are:]{#ug-17-10}
 
-- only `MULTIVARIATEGAUSS.CORR` affects correlations;
+- without `MOMENTS`, only `MULTIVARIATEGAUSS.CORR` affects correlations; a matched launch replaces all user correlations with those prepared from MATCH;
 - [`CUTOFFX`, `CUTOFFY`, `CUTOFFPX`, `CUTOFFPY`, and `CUTOFFPZ` apply to `GAUSS` only; `CUTOFFLONG` also controls the flat-top pulse edges and the optional legacy emitted-file window. `MULTIVARIATEGAUSS` uses internally fixed three-sigma bounds;]{#ug-17-11}
 - `FTOSCAMPLITUDE` and `FTOSCPERIODS` affect only `OPALFLATTOP`;
 - [`ASTRA` is supported only by the generated flat-top distribution]{#ug-17-12} and

@@ -19,6 +19,7 @@ The audited formats currently documented are:
 - [`DUMPEMFIELDS` output](../user-guide/diagnostics-output.qmd#dumpemfields-command)
 - [Spectral tune CSV files](#spectral-tune-files)
 - [COF result JSON](#cof-result-json)
+- [MATCH result JSON](#match-result-json)
 - [Checkpoint and restart HDF5](#checkpoint-restart)
 
 The output inventory below separates current availability from format-documentation
@@ -93,6 +94,7 @@ Scroll horizontally on narrow screens to read all columns.
 | **Dirichlet-plane potential:** `data/dirichletplanedumps/phi_dirichlet_legacy_step-NNNNNNNN.dat` | Available for unbinned explicit-image mode; single-rank output only | `EMISSIONSOURCE.ZEROFACEPLANEDUMP=N`<br>Default `0` disables; positive `N` samples every `N` steps while the plane is active. | Grid indices, plane x/y [m] and potential [V]; header includes time [s] and plane position [m].<br>[Explicit image-charge diagnostics](../user-guide/field-solver/index.qmd#explicit-image-charges). |
 | **Spectral tunes:** `<base>-tunes.csv`, `<base>-tune-<row>-samples.csv`, `<base>-tune-<row>-spectrum.csv` | Available | `RUN, SPECTRALTUNES=TRUE`<br>Disabled by default; one analysis per `TUNEINITIAL` row. | Tune summary, sampled transverse signals and spectra. Units are identified by the column names.<br>[Spectral tune files](#spectral-tune-files). |
 | **Closed-orbit result:** exact `OUTPUT` filename | Available | `COF, OUTPUT=...`<br>No file by default; one JSON object after successful convergence when requested. | Converged section coordinates, return matrix, tunes and convergence metadata.<br>[COF result JSON](#cof-result-json). |
+| **Matched covariance:** exact `OUTPUT` filename | Available for transverse MATCH | `MATCH, OUTPUT=...`<br>No file by default; one result after successful convergence. | Source orbit, covariance, emittances and numerical diagnostics; optional coasting KV map/current.<br>[MATCH JSON](#match-result-json). |
 | **Reference trajectory:** `data/<base>_DesignPath.dat` | Available; rank zero outside optimization | Automatic design-reference threading output<br>During the OrbitThreader pass, with a sampling stride derived from the reference timestep and 10 ps. | Reference path, position, momentum, fields, energy and time.<br>[OrbitThreader](../physics/overview/index.qmd#sec.opalt.sec.orbitthreader). Complete output schema pending. |
 | **Element support map:** `data/<base>_ElementPositions.sdds` | Available | Automatic design-reference support-map export<br>After threading. | Element names, types and occupied reference-path intervals.<br>[OrbitThreader](../physics/overview/index.qmd#sec.opalt.sec.orbitthreader). SDDS column reference pending. |
 | **Lattice geometry:** `data/<base>_ElementPositions.txt`, `data/<base>_ElementPositions.py`, `data/<base>_3D.opal` | Available; rank zero outside optimization | Automatic lattice preparation<br>Before particle tracking; no `ENABLEVTK` gate on these files. | Element placement data, a geometry helper and a spatially placed input representation.<br>[Geometry exports](#geometry-exports). Detailed export schemas pending. |
@@ -328,6 +330,52 @@ and `residual` move to `solution`, `matrix` becomes `optics.one_turn_matrix`, an
 are grouped under `optics.full_tunes`; eigenvalues use named real/imaginary
 components. When reading older archived files, use their legacy layout rather
 than interpreting an absent version field as schema version 1.
+
+:::
+
+## MATCH result JSON {#match-result-json}
+
+::: {.feature-opalx}
+
+The [MATCH command](../user-guide/matching.qmd) writes one JSON result only
+when `OUTPUT` is supplied. The filename is exact and no suffix is appended.
+COF and MATCH share the [atomic replacement, input-file protection and
+permission rules](#cof-result-json). A failed solve or write preserves an older
+file, but a failed command rerun invalidates its accessible in-memory result.
+The export is a diagnostic result, not an input file that TRACK reloads.
+
+`schema` is `opalx.transverse_match`. `schema_version` is **1 for zero current**
+and **2 for coasting KV**. Readers must inspect both version and `scope`.
+Numbers retain round-trip binary64 precision; the six-significant-digit console
+format does not reduce exported precision.
+
+::: {.table-responsive tabindex="0" role="region" aria-label="MATCH JSON fields"}
+| Key | Meaning |
+|---|---|
+| `match_id`, `scope` | Named result and model: `static_magnetic_ring_zero_current_transverse_4d` or `static_magnetic_ring_coasting_kv_transverse_4d`. |
+| `source.cof_id`, `source.cof_generation` | Consumed COF command and execution generation; the generation is a decimal string. |
+| `source.ring`, `source.species`, `source.mass_eV`, `source.charge_e` | Source ring/species, rest energy [eV] and charge [elementary-charge units]. |
+| `source.time_s`, `source.launch_position_m`, `source.launch_momentum_p_mc` | Laboratory launch time, position and full normalized mechanical momentum. |
+| `source.reference_momentum_p_mc` | Reference momentum magnitude. |
+| `source.section_origin_m`, `source.laboratory_to_section_rotation` | Section origin and 3×3 laboratory-to-section rotation. |
+| `source.section_coordinates`, `source.closure_residual` | Four COF coordinates and return residual in `(x,px,y,py)`. |
+| `source.one_turn_matrix` | 4×4 **external, zero-current COF matrix**, also in a KV result. It is not the depressed KV matrix. |
+| `source.coordinate_scales`, `source.normal_magnetic_field_T`, `source.section_magnetic_field_T`, `source.relative_energy_drift` | Numerical scales, normal/full section magnetic field and COF energy-drift diagnostic. |
+| `coordinate_order`, `coordinate_units`, `coordinate_convention`, `covariance_units` | `x,px,y,py`; `m,p/(mc),m,p/(mc)`; `mechanical_fixed_energy_section`; `products_of_coordinate_units`. |
+| `emittance_convention`, `mode_emittances_n_m` | Two normalized RMS emittances [m], without π: mode eigenemittances at zero current, x/y plane emittances for KV. |
+| `mode_order` | `ascending_positive_imaginary_fractional_phase` at zero current; `x_y_planes` for KV. |
+| `mode_fractional_phases` | Two positive-imaginary eigenphases in cycles. They do not select the integer or oriented full-tune branch. |
+| `covariance` | Matched 4×4 mechanical section covariance. |
+| `diagnostics` | `symplectic_residual`, `periodic_residual`, `normalization_residual`, their reported tolerances and `minimum_mode_separation`. |
+| `coasting_kv` | Version 2 only: prescribed `current_A`, `ns`, `outer_iterations`, `transport_evaluations`, `update_residual`, `periodic_tolerance`, `update_tolerance`, `residual_metric`, model/phase labels and `frozen_one_turn_matrix`. |
+:::
+
+The version-2 frozen matrix includes the self-consistent KV kicks. Its periodic
+and update residuals use RMS-diagonally scaled covariance norms; the
+[matching equations](../physics/linear-transfer-maps.qmd#periodic-transverse-covariance)
+define them. A small residual does not establish collective stability or
+particle-tracking accuracy. The private live-lattice comparison is not exported
+as a reusable physical fingerprint.
 
 :::
 

@@ -47,6 +47,7 @@ input is valid or compatible with every release.
 
 Pass `--info N` after the input file to show messages through level `N`:
 
+::: {.table-responsive tabindex="0" role="region" aria-label="Runtime options table 1"}
 | Level | Intended content |
 |---:|---|
 | `1` | Essential run status and rare or critical events. |
@@ -54,12 +55,14 @@ Pass `--info N` after the input file to show messages through level `N`:
 | `3` | Algorithm progress, including time-step, repartitioning, and binning setup. |
 | `4` | Fine-grained implementation details for debugging. |
 | `5` | Full trace-style output, including frequent step and solver details. |
+:::
 
 Use level `1` or `2` for production runs. Higher integer values are accepted,
 but OPALX currently defines no additional message categories above level `5`.
 
 ## Parser and messages
 
+::: {.table-responsive tabindex="0" role="region" aria-label="Runtime options table 2"}
 | Option | Default | Effect |
 |---|---:|---|
 | `ECHO` | `FALSE` | Echo input while parsing. |
@@ -68,11 +71,13 @@ but OPALX currently defines no additional message categories above level `5`.
 | `WARN` | `TRUE` | Enable warnings from expressions and selectors. |
 | `SEED` | `123456789` | Random seed used by current samplers and stochastic physics. `-1` requests time-based seeding where supported. |
 | `TELL` | `FALSE` | Print all effective option values immediately. Put this in the last `OPTION` statement whose settings should be shown. |
+:::
 
 ## Output and diagnostics
 
 Frequencies are measured in global tracking steps unless stated otherwise.
 
+::: {.table-responsive tabindex="0" role="region" aria-label="Runtime options table 3"}
 | Option | Default | Effect |
 |---|---:|---|
 | `PSDUMPFREQ` | `10` | [Phase-space dump frequency. `0` disables periodic dumps; negative values are rejected.]{#ug-11-01} |
@@ -89,12 +94,39 @@ Frequencies are measured in global tracking steps unless stated otherwise.
 | `BEAMHALOBOUNDARY` | `0` | Halo boundary in rms beam sizes for statistics; values at or below zero disable this count. |
 | `HALOSHIFT` | `0` | Constant subtracted from the reported halo parameter. |
 | `COMPUTEPERCENTILES` | `FALSE` | Compute the configured beam-size and normalized-emittance percentiles; samples below 100 particles are skipped. |
+:::
+
+For `FIELDSOLVER, TYPE=KV`, particle self-field output represents the analytic
+transverse force closure, not physical self E/B fields for electromagnetic or
+spin analysis. See the [KV solver](field-solver/index.qmd#solver-kv).
 
 `CHECKPOINTFREQ` is independent of `PSDUMPFREQ` and `ENABLEHDF5`. OPALX
 atomically replaces `<input-basename>_checkpoint.h5`, so the file always holds
 the most recent completed checkpoint. See [Checkpoint and restart](../reference/file-formats.qmd#checkpoint-restart).
+For eligible analytic-ring tracking, a positive checkpoint frequency also selects
+fixed nominal particle steps instead of the default boundary retries; this is a
+tracking-policy change even if no checkpoint becomes due during the run. See
+[boundary refinement](tracking.qmd#ring-boundary-refinement). Do not use it as a
+substitute for a time-step accuracy study.
 
-## Numerical linear transfer maps
+## Numerical linear transfer maps {#numerical-linear-transfer-maps}
+
+These global options calculate external-field maps along the OrbitThreader
+reference. They do not enable particle tracking through a polynomial map and
+are not required by COF or MATCH. The three interfaces have independent controls:
+
+::: {.table-responsive tabindex="0" role="region" aria-label="Map and matching control scopes"}
+| Calculation | Integration/time step | Finite-difference controls | Space charge |
+|---|---|---|---|
+| OrbitThreader maps | `OPTION.LINEARTRANSFERMAPINTEGRATOR`, `TRACK.DT` | `OPTION.LINEARTRANSFERMAPSTEPS`, `OPTION.LINEARTRANSFERMAPRICHARDSON` | Excluded. |
+| COF return map | `COF.TIMEINTEGRATOR`, `COF.DT` | Four `COF.FDSTEP` values in `(x,px,y,py)` | Excluded. |
+| Zero-current MATCH | Uses the completed COF matrix | No additional map rays | Excluded. |
+| KV MATCH | COF ray integrator and `COF.DT` | Six `MATCH.FDSTEP` values and `MATCH.RICHARDSON`; `MATCH.NS` controls splitting | Self-consistent coasting KV. |
+:::
+
+See the complete [COF attributes](tracking.qmd#cof-tracking-controls) and
+[MATCH attributes](matching.qmd#match-attributes). Production particle tracking
+still uses its own time steps and Boris integration.
 
 ```opal
 OPTION, ENABLELINEARTRANSFERMAPS=TRUE,
@@ -103,12 +135,14 @@ OPTION, ENABLELINEARTRANSFERMAPS=TRUE,
         LINEARTRANSFERMAPINTEGRATOR="BORIS";
 ```
 
+::: {.table-responsive tabindex="0" role="region" aria-label="Runtime options table 4"}
 | Option | Default | Effect and constraints |
 |---|---|---|
 | `ENABLELINEARTRANSFERMAPS` | `FALSE` | Calculate and attach external-field maps during the design-reference OrbitThreader pass. Print the complete LINE or one-turn RING map and diagnostics. |
 | `LINEARTRANSFERMAPRICHARDSON` | `0` | Integer refinement level from `0` through `4`. Zero retains centered differences. Level 1 gives formally fourth-order differentiation, level 2 sixth-order, and so on, assuming a sufficiently smooth map. |
 | `LINEARTRANSFERMAPSTEPS` | Six values of `1e-3` | Starting amplitudes in `(x,x',y,y',zeta,delta)` order. Exactly six finite positive values; the delta amplitude must be less than 1. Position/zeta amplitudes are in metres; slopes/delta are dimensionless. |
-| `LINEARTRANSFERMAPINTEGRATOR` | `BORIS` | Map reference and perturbed-ray stepping: `BORIS` (alias `LF2`), fixed-step `RK4`, or fixed-step `DOP853` (eighth-order formula). Unknown methods are rejected. No effect on particle TRACK, disabled-map or secondary-species threading. |
+| `LINEARTRANSFERMAPINTEGRATOR` | `BORIS` | Map reference and perturbed-ray stepping: `BORIS` (alias `LF2`), fixed-step `RK4`, or fixed-step `DOP853` (eighth-order formula). Unknown methods are rejected. No effect on particle TRACK, COF/MATCH, disabled-map or secondary-species threading. |
+:::
 
 Richardson level $L$ uses $L+1$ centered maps with amplitudes reduced successively by two,
 costing $12(L+1)$ private rays per segment. The four-level limit bounds this at 60 rays.
@@ -147,12 +181,14 @@ multi-configuration builds select their configuration at build time.
 The existing `OrbThreader` total in `timing.dat` includes these accumulated phase
 timers, plus constructor and surrounding tracker setup:
 
+::: {.table-responsive tabindex="0" role="region" aria-label="Runtime options table 5"}
 | Timer | Included work |
 |---|---|
 | `OT reference` | Backward pre-roll, forward reference integration, support index construction, reference samples, and design-path row writes. |
 | `OT segmentation` | Reference clipping, nominal-body queries and boundary localization, and segment partitioning. |
 | `OT maps` | Perturbed-ray tracking, finite differences/Richardson, contributor queries, map composition, and attachment to elements. |
 | `OT output` | Combined-map printing, support-index/geometry output, and closing the design-path log. |
+:::
 
 Phase timers accumulate across species and repeated tracking calls. The printed work
 summaries instead describe **one OrbitThreader pass on rank zero**, without MPI
@@ -192,18 +228,20 @@ tolerances, field selection, or the production-particle integrator.
 
 ## Tracking, particles, and solvers
 
+::: {.table-responsive tabindex="0" role="region" aria-label="Runtime options table 6"}
 | Option | Default | Effect and constraints |
 |---|---:|---|
 | `REPARTFREQ` | `10` | Check particle repartitioning at this frequency. Values at or below zero disable periodic repartitioning. ORB moves rank boundaries only along the mesh axes split by the [`FIELDSOLVER` flags `PARFFTX`, `PARFFTY`, and `PARFFTZ`](field-solver/index.qmd#fieldsolver-parameters). |
 | `LOADBALANCINGTHRESHOLD` | `0.05` | Imbalance threshold for load balancing; must lie in `[0,1]`. |
 | `LOADBALANCINGPAIRWEIGHT` | `0` | Share of the ORB load-balancing weight that follows the P3M particle-particle pair count, in `[0,1]`; the rest follows the particle count. Each part is normalized to its global total, and the pair part counts $n^2$ per mesh vertex. `0` balances particle counts; values above `0` require `FIELDSOLVER, TYPE=P3M`. A pair-weighted cut that leaves a rank region narrower than twice the P3M cutoff is replaced by the particle-count cut. `LOADBALANCINGTHRESHOLD` then applies to each rank's weight share instead of its particle share. |
 | `BOUNDPDESTROY` | `10` | Delete particles outside this many rms beam sizes. Values at or below zero disable the cut. |
-| `MINBINEMITTED` | `10` | Delay space-charge calculation until the primary container has more particles than this threshold. |
+| `MINBINEMITTED` | `10` | PIC emission gate: delay solving until the global particle count is above this threshold. Instantaneously injected KV tracking bypasses this gate; a positive-current run still requires a resolvable transverse covariance. |
 | `MINSTEPFORREBIN` | `200` | [Accepted and stored for compatibility; the current tracker does not use it to collapse emission bins.]{#ug-11-05} |
 | `AUTOPHASE` | `6` | [Number of RF phase-search refinements. `0` disables the OrbitThreader phase search, but initialization towards `TRACK.ZSTART` can still phase cavities. Set each cavity's `APVETO=TRUE` when its phase must remain fixed.]{#ug-11-06} |
 | `QM_MODE` | `SINGLE` | `SINGLE` stores one charge and mass per container; `ATTRIBUTES` allocates per-particle `Q` and `M` views. |
 | `AGGRESSIVE_STATE_SYNC` | `FALSE` | MPI-allreduce every shared bunch-state mutation. Intended for diagnosing rank-local state divergence; adds collective overhead. |
 | `VERSION` | Executable release code | Optional OPALX input-version check; encoded as `major * 10000 + minor * 100`. See [input-version check](#opalx-input-version-check). |
+:::
 
 
 
@@ -216,6 +254,7 @@ tolerances, field selection, or the production-particle integrator.
 The following names are accepted and stored, but have no current consumer in
 the OPALX `ParallelTracker` source. Do not rely on them to change a simulation.
 
+::: {.table-responsive tabindex="0" role="region" aria-label="Runtime options table 7"}
 | Option | Default | Historical or intended role |
 |---|---:|---|
 | `PSDUMPEACHTURN` | `FALSE` | OPAL-CYCL phase-space dump after each turn. |
@@ -233,6 +272,7 @@ the OPALX `ParallelTracker` source. Do not rely on them to change a simulation.
 | `LOGBENDTRAJECTORY` | `FALSE` | Historical request to write each bend trajectory. |
 | `MEMORYDUMP` | `FALSE` | Historical SDDS memory output request; the current `OPTION` execution path does not apply it. |
 | `DELPARTFREQ` | `1` | Historical particle-deletion frequency. |
+:::
 ::::::
 
 
@@ -250,6 +290,7 @@ OPTION, VERSION=integer, ECHO=logical, INFO=logical, TRACE=logical,
 
 The most frequently used controls are:
 
+::: {.table-responsive tabindex="0" role="region" aria-label="Runtime options table 8"}
 | Option | Legacy OPAL meaning |
 |---|---|
 | `VERSION` | Input-file compatibility tag, conventionally encoded as major, minor, and patch digits. |
@@ -263,9 +304,11 @@ The most frequently used controls are:
 | `REPARTFREQ`, `REBINFREQ` | Particle repartition and energy-bin reset frequencies. |
 | `SCSOLVEFREQ` | Space-charge solve reuse frequency for supported integrators. |
 | `ENABLEHDF5`, `ENABLEVTK` | Enable or disable the corresponding output families. |
+:::
 
 ### Legacy defaults
 
+::: {.table-responsive tabindex="0" role="region" aria-label="Runtime options table 9"}
 | Option | Default | Option | Default |
 |---|---:|---|---:|
 | `AMR` | `FALSE` | `AMR_REGRID_FREQ` | `10` |
@@ -287,6 +330,7 @@ The most frequently used controls are:
 | `STATDUMPFREQ` | `10` |  |  |
 | `TELL` | `FALSE` | `TRACE` | `FALSE` |
 | `VERSION` | unset | `WARN` | `TRUE` |
+:::
 
 Legacy defaults varied by OPAL release and mode. Preserve the version tag and
 the exact executable revision when reproducing an older calculation.
