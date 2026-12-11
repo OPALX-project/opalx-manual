@@ -39,6 +39,55 @@ GPU-callable code must avoid host-only state. In particular, enclosing methods
 used by CUDA device lambdas need public accessibility and all data captured by
 device kernels must have a valid device representation.
 
+## Particle element evaluation {#d2d5-12}
+
+The merged tracker and element optimizations use the following contracts while
+retaining input syntax, field models and physical apertures.
+
+- Specialized apertures implement both `markOutsideAperture(pc)` for
+  already-local particles and the overload taking a source-to-element transform.
+  The latter computes local positions in registers, updates `InvalidMask`, and
+  leaves positions, momenta, fields and spin unchanged. Overriding only the
+  legacy entry does not replace the base predicate used by the new overload.
+- Each particle container owns its reusable external-field scratch. Successive
+  elements share that storage; separate containers do not. Only active entries
+  are initialized or read. Scratch is temporary working storage, not particle
+  history, so sorting and migration require no remapping of it. Users submit
+  kernels in order on the default Kokkos queue; growth and release complete
+  queued borrowers before replacing or freeing storage.
+- A lattice without `MONITOR` elements skips the monitor traversal. Passive
+  `PROBE` observations remain active. An FFA particle application with exactly
+  zero field skips field arithmetic while retaining its geometry and aperture.
+  An accumulating application preserves existing fields; a raw field getter
+  retains its separate overwrite contract.
+- The general Enge derivative recurrence accepts arbitrary polynomial
+  coefficients and the supported derivative orders. Its reusable workspaces
+  change storage and evaluation cost, without selecting coefficients for a
+  particular lattice or changing field support.
+
+Frame-aware field evaluation lets ordinary
+`ScalingFFAMagnet` and `VariableRFCavity` instances accumulate fields in the
+bunch frame. Each element remains a separate object in the existing prepared
+order, with its own placement and misalignment. For source-to-element transform
+$(R,\mathbf o)$, evaluate at $R(\mathbf r-\mathbf o)$ and add only the new
+contribution $R^T\mathbf E_{\rm local}$ or $R^T\mathbf B_{\rm local}$.
+The coordinate transform is included in that element's coordinate kernel and
+the field rotation in its accumulation kernel. Elements and fringe evaluations
+are not fused together. Unsupported models or subclasses retain virtual
+application with the existing container frame transformations; aperture and
+monitor callbacks remain independent.
+
+The Enge workspace reduction reuses storage between the two edge
+evaluations while preserving their arithmetic and combination order. Removing
+redundant frame round trips can change floating-point rounding and the
+classification of points on a field-support boundary. Regression checks must
+therefore cover additive fields, particle-state preservation, support and
+aperture boundaries, retained particles and beam diagnostics, as well as runtime.
+
+The [solver architecture](space-charge-solver-architecture.qmd#d2d5-08) describes
+FFT scratch ownership; [performance diagnostics](../user-guide/options.qmd#d2d5-09)
+describes the corresponding timer scopes.
+
 ## Linear transfer-map calculation
 
 Linear-map responsibilities are separated as follows:

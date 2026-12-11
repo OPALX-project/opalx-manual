@@ -41,7 +41,7 @@ ENDTRACK;
 | `ZSTART` | `0` m | Starting reference position. |
 | `ZSTOP` | `{1e6}` m | Stop-position schedule. |
 | `T0` | `0` s | [With `INITIALORBIT`, inherited from COF; an explicit value must match. Otherwise stored but not forwarded to `ParallelTracker`; source timing uses `EMISSIONSOURCE.T0`.]{#ug-19-02} |
-| `TIMEINTEGRATOR` | `RK4` | [`RK4` or `LF2`. Production particle tracking currently uses Boris independently of this setting; see [OPALX #653](https://github.com/OPALX-project/OPALX/issues/653).]{#ug-19-05} |
+| `TIMEINTEGRATOR` | `LF2` | [`LF2` selects Boris; `RK4` selects the restricted straight-line four-stage update below.]{#ug-19-05} |
 | `STEPSPERTURN` | `720` | Nominal steps per turn for spectral tune analysis; otherwise inactive in normal tracking. |
 | `EKINSTOP` | `0` (disabled) | Positive reference kinetic-energy target in GeV for [single-gap cyclotron acceleration](cyclotron.qmd#accelerated-beam). |
 :::
@@ -141,6 +141,42 @@ reused for the remaining segments.
 `RUN` does not register `BEAM`, `BEAMS`, `SOURCES`, or `DISTRIBUTION`.
 Selection belongs on `TRACK` and each `BEAM`; distribution objects are reached
 through the beam's emission-source list.
+
+### RK4 {#collective-rk4}
+
+Select
+`TRACK, ..., TIMEINTEGRATOR="RK4"`. The default is `LF2`, preserving
+Boris unless RK4 is explicitly selected. Previously, the nominal `RK4` setting
+still used Boris for production particles; explicit RK4 inputs therefore change
+behavior compared with earlier releases. COF/MATCH and spectral-ray integrators are separate.
+
+RK4 advances bunch positions and normalized momenta $\mathbf u=\mathbf p/(mc)$,
+and the reference particle's external-field transport, with stage fractions
+$0,1/2,1/2,1$ and weights $1/6,1/3,1/3,1/6$. External fields are sampled at each
+stage. One eligible self-field update is gathered after emission at step start
+and held through all four stages. The frozen collective field is first order
+in time; fourth-order smooth external-field transport does not establish
+fourth-order accuracy for the complete collective calculation.
+
+Use a straight `LINE` with continuous fields and unpolarized beams. Rings,
+`SINGLEGAP` events, positive `EKINSTOP` and spin tracking are rejected. Omit
+`RUN.SCFIELDUPDATE`: explicitly setting it is rejected for this mover, since
+it selects the LF2 solve point. Newborn particles advance only over their
+remaining step duration; zero-duration births receive no push. Stage field
+times use the common global-step fractions, also for shortened particle pushes.
+Monitors are sampled at the first midpoint stage.
+
+For a defined straight `GunLine`, `Beam1` and field solver `GunSC`:
+
+```opal
+TRACK, LINE=GunLine, BEAM=Beam1, TIMEINTEGRATOR="RK4",
+       DT={1e-12}, MAXSTEPS={1000}, ZSTOP={0.25};
+    RUN, METHOD=PARALLEL, FIELDSOLVER=GunSC;
+ENDTRACK;
+```
+
+Check timestep convergence of the observables of interest. This is a restricted
+injector-comparison implementation, not a general ring or spin integrator.
 
 ### Space-charge field update point {#space-charge-field-update}
 

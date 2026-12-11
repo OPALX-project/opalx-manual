@@ -33,5 +33,14 @@ last-reviewed: "2026-07-23"
   from COF's. [Explicit `TURNS` permits space charge for one container with completed
   emission; `SINGLEGAP` RF remains excluded.](../user-guide/tracking.qmd#turns)
 
+- The axisymmetric finite-bunch solver assumes an approximately round, on-axis
+  bunch with one axial boost and a small velocity spread in that frame. It
+  requires a straight `LINE`; it does not resolve general azimuthal structure.
+  Field reuse is optional and needs a fresh-solve comparison for each application.
+- Collective RK4 is restricted to continuous-field straight
+  lines. It excludes rings, discrete RF-gap events and spin, and freezes the
+  gathered self-field within a step. It does not establish fourth-order accuracy
+  for a self-consistent collective evolution.
+
 These notes describe the current documentation status; they do not replace the
 issue tracker. Report unexpected behavior in implemented features with a reproducible case.

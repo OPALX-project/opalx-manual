@@ -81,8 +81,9 @@ and cathode-plane corrections are additional modes described below.
 | `FFT` | Periodic in all three axes | Available | A periodically repeated charge distribution |
 | `OPEN` | Isolated free space | Available | Finite bunches; recommended default |
 | `P3M` | Open or periodic in all three axes | Available | Open or periodic P3M calculations |
-| `FFT2D5` | Open in transverse, open or periodic longitudinally | Available; tracking validation pending | Long finite bunches in rings |
+| `FFT2D5` | Open in transverse, open or periodic longitudinally | Available; scoped tracking comparisons, convergence validation ongoing | Long finite bunches in rings |
 | `KV` | Infinite coasting beam, no mesh | Restricted transverse RMS model | A single matched KV bunch in a static magnetic RING |
+| `AXISYMMETRIC` | Open finite-bunch annular Green function; optional planar cathode | Available for straight LINE tracking | Approximately round injector bunches |
 
 : {tbl-colwidths="[12, 24, 22, 42]"}
 ::::
@@ -217,9 +218,14 @@ not add a three-dimensional curvature-correction operator.
 
 Parallel decomposition is along the reference-path coordinate only. Set
 `PARFFTX=FALSE`, `PARFFTY=FALSE`, `PARFFTZ=TRUE`. Every rank owns complete
-transverse planes. `NZ` must be at least the rank count; avoid one-plane local
-slabs and choose multiple slices per rank for the current halo exchange and
-numerical resolution. The example below has ample slices for two ranks.
+transverse planes. With multiple ranks, `NZ` must be at least twice the MPI
+rank count. This is a setup requirement, not a longitudinal-resolution criterion.
+Particles outside the transverse numerical box deposit no mesh charge and
+receive no transverse self-field, but still receive the longitudinal field.
+This behavior is the same on one and multiple ranks; monitor transverse
+coverage and vary the box size. An open reference path must still cover every
+valid particle longitudinally or the solve fails. The example below has ample
+slices for two ranks.
 
 ```opal
 FS2D5: FIELDSOLVER, TYPE=FFT2D5, FFT2D5MODEL=ORIGINAL,
@@ -244,9 +250,11 @@ mpiexec -n 2 opalx case.in
 #### Batched transverse solves {#fft2d5-batching}
 
 `--2D5BatchSize n` groups up to `n` occupied local slices per batch on CPUs
-and GPUs; capacity is capped by the local slab size. Supply a positive integer; explicit zero is invalid.
-With one rank, omitting the option retains serial slice solves. With multiple
-ranks, the default local batch size is one.
+and GPUs; capacity is capped by the local slab size. Supply a positive integer;
+explicit zero is invalid. The default capacity is `64`, on one or multiple
+MPI ranks. All transverse solves use the batched path; there is no separate
+serial per-slice fallback. Batch capacity changes workspace and execution, not
+the selected physical model. Check memory use and performance for the chosen mesh.
 
 ```bash
 mpiexec -n 2 opalx case.in --2D5BatchSize 8
@@ -260,9 +268,12 @@ intended mesh and machine. A larger batch does not guarantee a faster run.
 
 ::: {.callout-warning title="Validation status"}
 FFT2D5 passes the current unit tests, which check solver operation and individual
-numerical stages. Its accuracy in end-to-end particle tracking has not yet been
-validated against independent physics benchmarks. Treat tracking results as
-provisional until this validation is complete.
+numerical stages. KV-beam studies on the PRAB FFA lattice compare maximum tune
+depression and footprints with Zhou for 50, 70 and 90 $\pi$ mm mrad. The
+[comparison and analysis limits](../../physics/field-solver/index.qmd#d2d5-11)
+apply to the tested performance version; later changes require their own
+validation. Mesh, timestep, particle-count and spectral-window convergence
+remain to be established. Treat tracking results as provisional.
 :::
 
 [Keep `BINS=NONE` and all three `BCFFT*` values `OPEN`. `CLOSEDRING=TRUE`
@@ -359,6 +370,61 @@ solver types other than `FFT2D5`.
 
 </details>
 
+### `AXISYMMETRIC` {#solver-axisymmetric}
+
+`TYPE=AXISYMMETRIC` computes the azimuthally averaged self-fields of one finite,
+approximately round bunch about the fixed axis of a straight `LINE`. Particles
+retain their three-dimensional positions and momenta. The model uses a single
+axial bunch velocity and assumes a small velocity spread in the bunch frame;
+strongly off-axis transport and resolved azimuthal structure require another
+model. `RUN` rejects this solver on a `RING`.
+
+Define `NR` and `NZ` explicitly as positive integer radial and longitudinal cell
+counts. For multiple MPI ranks, use at least one longitudinal cell per rank and
+`PARFFTX=FALSE, PARFFTY=FALSE, PARFFTZ=TRUE`.
+
+```opal
+OPTION, MINBINEMITTED=0;
+GunSC: FIELDSOLVER, TYPE=AXISYMMETRIC, NR=16, NZ=32,
+    MIN_GRID=1e-7, BBOXINCR=2.0,
+    PARFFTX=FALSE, PARFFTY=FALSE, PARFFTZ=TRUE;
+TRACK, LINE=GunLine, BEAM=Beam1, DT={1e-12}, MAXSTEPS={1000}, ZSTOP={0.25};
+    RUN, METHOD=PARALLEL, FIELDSOLVER=GunSC, SCFIELDUPDATE="MIDPOINT";
+ENDTRACK;
+```
+
+Here `GunLine` and `Beam1` are existing definitions. `MINBINEMITTED=0` enables
+an eligible self-field update once the global population is positive.
+
+For one grounded planar cathode, set either `ZEROFACE_R0Z=TRUE` or
+`SHIFTED_GREENS_FUNCTION=TRUE` on `EMISSIONSOURCE`, with `R0Z` in metres.
+Both select the annular image calculation. `ZEROFACE_MAXSTEPS=0` keeps images
+active throughout tracking; a positive value limits them by the global step
+index. Keep `ZEROFACEPLANEDUMP=0`. The interpolated tangential electric field
+vanishes at the active plane even when it lies inside a mesh cell.
+
+A particle born exactly at a step endpoint enters the source bounds and charge
+on the next step. Binning, Cartesian boundary/Green-function controls, P3M and
+FFT2D5-specific attributes are not supported. Refine `NR`, `NZ`, timestep and
+particle count for each application; the example is a configuration fragment,
+not a converged injector calculation.
+
+#### Reusing axisymmetric fields {#axisymmetric-reuse}
+
+Fresh fields are solved at each eligible update by default. With
+`REUSE_FIELDS=TRUE`, a post-emission update may reuse the solved potential under
+an affine bunch-size rescaling and the current boost. Fields are still gathered
+at the current particle positions. `REUSE_TOL` checks changes in rest-frame
+aspect ratio, each lab electric-amplitude factor and the signed normalized
+charge profile; it is not a bound on beam-observable error.
+
+Emission, active cathode images, particle-population or charge changes, gaps in
+updates, or particles outside the rescaled support require a fresh solve. Reuse
+requires one charge sign and positive radial and axial RMS sizes. The step and
+time caps also force refreshes. If cathode images expire, reuse may start only
+after a fresh free-space solve. Compare against `REUSE_FIELDS=FALSE` and refine
+the caps and tolerance for the quantities of interest.
+
 ### `KV` {#solver-kv}
 
 ```opal
@@ -390,7 +456,13 @@ KV tracking is rejected. Establish time-step and statistical convergence.
 :::: {.table-responsive tabindex="0" role="region" aria-label="Reference table 4"}
 | Parameter | Default | Accepted values / unit | Current effect |
 |---|---:|---|---|
-| `TYPE` | required | [`NONE`, `FFT`, `P3M`, `OPEN`, `FFT2D5`, `KV`]{#ug-18-08} | Selects the backend described above. |
+| `TYPE` | required | [`NONE`, `FFT`, `P3M`, `OPEN`, `FFT2D5`, `KV`, `AXISYMMETRIC`]{#ug-18-08} | Selects the backend described above. |
+| `NR` | required for `AXISYMMETRIC` | positive integer | Radial cell count; `NZ` is its required longitudinal cell count. |
+| `MIN_GRID` | `1e-7` m | finite, positive | Minimum bunch-frame longitudinal cell spacing for `AXISYMMETRIC`. |
+| `REUSE_FIELDS` | `FALSE` | Boolean | Enable eligible post-emission axisymmetric field reuse. |
+| `REUSE_MAXSTEPS` | `8` | positive integer | Maximum tracker-step interval since the last full axisymmetric solve. |
+| `REUSE_MAXTIME` | `24e-12` s | finite, positive | Maximum elapsed tracker step-start time since the last full solve. |
+| `REUSE_TOL` | `0.01` | $0<\mathrm{value}<1$ | Limit on aspect-ratio, electric-amplitude and coarse normalized charge-profile changes used for reuse. |
 | `CURRENT` | required for `KV` | ≥ 0 [A] | Explicit coasting current magnitude; must match `MATCH.CURRENT`. Rejected for every other solver type. |
 | `FFT2D5MODEL` | `ORIGINAL` | `ORIGINAL` | Current 2.5D slice model; an explicit setting requires `TYPE=FFT2D5`. |
 | `BINS` | `NONE` | `NONE` or a `BINNING` name | Selects monolithic or per-bin rest-frame space charge. |
@@ -409,7 +481,7 @@ KV tracking is rejected. Establish time-step and statistical convergence.
 | `PIPEMODE` | `OPEN` | `OPEN`, `CIRCULAR`, `PLATES`, `NONE` | Local longitudinal-field model for `TYPE=FFT2D5`; transverse slices remain open. |
 | `BEAMR` | `1.0` | positive length | Beam radius in metres used by the current longitudinal closure; `TYPE=FFT2D5` only. |
 | `CLOSEDRING` | `FALSE` | Boolean | Wrap longitudinal interpolation around the reference path for `TYPE=FFT2D5`. |
-| `SCATTERLONGITUDINALLY` | `TRUE` | Boolean | [`TRUE` uses linear cloud-in-cell deposition across adjacent longitudinal slices; `FALSE` deposits into one longitudinal slice. Field gathering uses the matching longitudinal shape. `TYPE=FFT2D5` only.]{#d2d5-02} |
+| `SCATTERLONGITUDINALLY` | `TRUE` | Boolean | [`TRUE` uses linear cloud-in-cell deposition across adjacent longitudinal slices; `FALSE` uses the containing slice, selected with floor(s/h_s), for charge deposition and transverse/longitudinal field gathering. Field gathering uses the matching longitudinal shape. `TYPE=FFT2D5` only.]{#d2d5-02} |
 | `PIPESIZEX` | `1.0` | positive length | Full horizontal numerical mesh width in metres for `FFT2D5`. |
 | `PIPESIZEY` | `1.0` | [positive length]{#ug-18-11} | Full vertical numerical mesh width in metres for `FFT2D5`. |
 | [`REFPATHFNAME`]{#ug-18-12} | `""` | string | [Reference-path filename for `TYPE=FFT2D5`. If empty, uses `<input-basename>_DesignPath.dat` in the auxiliary output directory.]{#ug-18-13} |
