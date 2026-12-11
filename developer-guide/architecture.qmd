@@ -41,9 +41,8 @@ device kernels must have a valid device representation.
 
 ## Particle element evaluation {#d2d5-12}
 
-The `2d5-performance-optim-2` development branch changes the following tracker
-and element contracts while retaining input syntax, field models and physical
-apertures. These additions are not yet merged into the main implementation.
+The merged tracker and element optimizations use the following contracts while
+retaining input syntax, field models and physical apertures.
 
 - Specialized apertures implement both `markOutsideAperture(pc)` for
   already-local particles and the overload taking a source-to-element transform.
@@ -66,7 +65,7 @@ apertures. These additions are not yet merged into the main implementation.
   change storage and evaluation cost, without selecting coefficients for a
   particular lattice or changing field support.
 
-Frame-aware field evaluation on that development branch lets ordinary
+Frame-aware field evaluation lets ordinary
 `ScalingFFAMagnet` and `VariableRFCavity` instances accumulate fields in the
 bunch frame. Each element remains a separate object in the existing prepared
 order, with its own placement and misalignment. For source-to-element transform

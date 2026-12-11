@@ -232,8 +232,8 @@ The performance implementation provides two optional environment controls:
 `OPALX_PROFILE_TRACKING=1` and `OPALX_PROFILE_EXTERNAL_FIELDS=1`. Both are off
 by default; only the value `1` enables them. They are environment variables,
 not `OPTION` attributes, and must have the same value on every MPI rank.
-Their availability depends on the executable; they are not yet part of the
-main implementation.
+These diagnostics are available in the current implementation. Enable the
+same profiling settings on every MPI rank.
 
 ```bash
 export OPALX_PROFILE_TRACKING=1

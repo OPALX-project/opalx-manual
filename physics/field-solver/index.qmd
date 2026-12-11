@@ -96,6 +96,33 @@ $|\mathbf p'_i|=|\mathbf p_i|$ and
 $\gamma_i=\sqrt{1+|\mathbf p_i|^2}$ is unchanged. After gathering, positions,
 momenta, and electromagnetic fields are rotated back to the tracking frame.
 
+## Axisymmetric finite-bunch model {#physics-axisymmetric}
+
+The axisymmetric solver retains the azimuthal mode $m=0$ in a quasistatic bunch
+frame with a single axial boost. It couples all longitudinal slices through the
+three-dimensional Coulomb kernel; it is distinct from independent transverse
+FFT2D5 slices. In cylindrical coordinates,
+
+$$
+-\left[\frac{1}{r}\frac{\partial}{\partial r}
+\left(r\frac{\partial}{\partial r}\right)+\frac{\partial^2}{\partial\zeta^2}\right]
+\phi'=\frac{\rho'}{\varepsilon_0}.
+$$
+
+With signed macroparticle charge $q_p$ in coulombs, deposition gives integrated
+annular cell charge $Q_{ij}=\sum_p q_p w_p S_i^{(r)}S_j^{(z)}$.
+The cell volume is $V_i=\pi[(a_i^+)^2-(a_i^-)^2]\Delta\zeta$ in cubic metres
+and $\rho'_{ij}=Q_{ij}/V_i$. The source is uniform within each finite annulus.
+The open-boundary Green integral includes the source cell itself; optional
+opposite-sign images enforce one grounded plane. Centre differences and linear
+interpolation reconstruct the fields. Charge-sum conservation does not by itself
+establish field convergence, vanishing particle self-force or energy conservation.
+
+The lab transverse electric field is boosted by $\gamma$, the axial electric
+field is unchanged, and $\mathbf B=(\beta/c)\hat{\mathbf z}\times\mathbf E$ for
+the common axial velocity. MPI distributes target rows in longitudinal slabs;
+source charges and bunch moments use collective reductions.
+
 ## FFT2D5 longitudinal fields {#physics-fft2d5-longitudinal}
 
 
@@ -122,7 +149,7 @@ E_s=-\frac{g}{4\pi\varepsilon_0\gamma^2}\frac{d\lambda}{ds}.
 $$
 
 Let $a=\mathtt{BEAMR}$ and
-$b=\min(\mathtt{PIPESIZEX},\mathtt{PIPESIZEY})$. The scalar factors are
+$b=\tfrac12\min(\mathtt{PIPESIZEX},\mathtt{PIPESIZEY})$. The scalar factors are
 
 $$
 \begin{aligned}
@@ -132,9 +159,9 @@ g_{\rm PLATES}&=0.67+2\ln(4b/(\pi a)).
 \end{aligned}
 $$
 
-`NONE` sets the longitudinal field to zero. Here $b$ follows the implementation's
-use of the full numerical mesh widths; there is no independent `PIPERADIUS`
-attribute in this model. This is a local longitudinal closure, not a nonlocal
+`NONE` sets the longitudinal field to zero. Here $b$ is half the smaller
+full mesh width: the pipe-radius or half-gap scale used in the longitudinal
+geometry factor. There is no independent `PIPERADIUS` attribute in this model. This is a local longitudinal closure, not a nonlocal
 finite-source three-dimensional Poisson solve.
 
 MPI divides the reference-path mesh into longitudinal slabs. Every rank solves
@@ -932,8 +959,25 @@ plane is active. The image field decays with the distance to the plane, and
 `ZEROFACE_MAXSTEPS` ends the correction. Like other numerical parameters, this
 cutoff requires a convergence check.
 
-The treatment of emission time and of space-charge activation during emission
-remains to be documented.
+For the axisymmetric solver, source charge is weighted by the particle's
+remaining duration while the solve context marks emission active:
+
+$$
+q_p^{\mathrm{deposit}}=q_p w_p,\qquad
+w_p=\operatorname{clamp}(\Delta t_p/\Delta t,0,1).
+$$
+
+Here $q_p$ is in coulombs and $\Delta t_p,\Delta t$ are in seconds. Outside
+active emission the weight is one. A zero-duration endpoint birth contributes
+neither to source bounds nor deposited charge in that update. The context also
+covers the final cohort; this weighting is an axisymmetric-solver rule, not a
+claim about every Poisson backend.
+
+RK4 inserts newborns at their physical birth positions before
+the start-of-step self-field update and pushes each over its remaining duration.
+The self-field is held through the four stages; external fields use the common
+stage times. This preserves the shortened emission push without claiming
+fourth-order collective accuracy or fourth-order accuracy for fractional steps.
 
 ## Numerical accuracy and convergence {#numerical-accuracy-convergence}
 

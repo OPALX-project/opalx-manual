@@ -41,11 +41,10 @@ containers and lazily creates its reference path, staging fields, and transverse
 slice solvers.
 
 ::: {.callout-note title="FFT2D5 implementation scope"}
-The projection and longitudinal migration stages below describe the current
-solver. The ordered host prefix, bounded FFT executor cache and optional
-profiling scopes are additions on the `2d5-performance-optim-2` development
-branch. They retain the slice model and input controls; they are not yet merged
-into the main implementation.
+The current FFT2D5 implementation uses the merged workspace-based rewrite.
+The physical slice model and input syntax are retained, while the classes,
+projection/frame handling and default batch capacity differ from earlier
+performance-branch snapshots. Use the current ownership and solve stages below.
 :::
 
 ## Class and ownership structure {#space-charge-class-architecture}
@@ -219,33 +218,17 @@ classDiagram
 
     namespace FFT2D5 {
         class FFT2D5Algorithm:::fft {
-            FFT2D5Config
-            borrowedParticleContainers
-            sharedConstBunchState
-            ownedSegmentGeometryAndBounds
-            ownedPerContainerProjections
-            performancePrefixBuffers
-            ensureInitialized()
-            scatterToGrid()
-            solvePoissons()
-            calculateLineDensity()
-            gatherFromGrid()
+            initialize()
+            projectParticles(context)
+            depositCharge(context)
+            solveFields()
+            gatherFields(context)
         }
+        class Workspace:::fft
         class ReferencePath:::fft
-        class FFT2D5FieldStorage:::fft {
-            owned3DStagingFields
-            ownedSliceMeshAndLayout
-        }
-        class Slice:::fft {
-            ownedChargeDensity2D
-            ownedElectricField2D
-            ownedNativeOpenSolver2D
-        }
-        class FFT2D5Poisson:::fft {
-            normalizedGreenSpectrum
-            nativeRowExecutors
-            batchBuffersAndScratch
-        }
+        class SliceGrid:::fft
+        class LineDensity:::fft
+        class SlicePoisson:::fft
     }
 
     %% Setup and runtime
@@ -294,10 +277,11 @@ classDiagram
 
     %% FFT2D5 ownership and particle access
     FFT2D5Algorithm --> ParticleContainer : borrows all, solves active
-    FFT2D5Algorithm *-- "0..1" ReferencePath : lazy initialization
-    FFT2D5Algorithm *-- "0..1" FFT2D5FieldStorage : lazy initialization
-    FFT2D5FieldStorage *-- "1" Slice : reusable workspace
-    Slice *-- "1" FFT2D5Poisson : native transverse backend
+    FFT2D5Algorithm *-- "0..1" Workspace : lazy initialization
+    Workspace *-- ReferencePath
+    Workspace *-- SliceGrid
+    Workspace *-- LineDensity
+    Workspace *-- SlicePoisson
 
     %% Colours follow the draw.io section palette.
     classDef setup fill:#F8FAFC,stroke:#63758B,color:#33475E
@@ -323,6 +307,13 @@ coordinates. The FFT2D5 path operates on the active containers, solves its
 transverse slices, applies the selected longitudinal model, and then restores
 tracker coordinates. Both return work counts to the stable solver interface.
 
+### Binned traversal order {#binned-traversal-order}
+
+The binned Cartesian path sorts particles using the initial fine histogram
+before adaptively merging adjacent bins. The sort order is an execution choice;
+the configured bin coordinate and merge criteria retain their meaning. Do not
+infer changed space-charge physics or an application speedup from this reorder.
+
 ### Beam moments in the solvers {#space-charge-beam-moments}
 
 Solvers request the moments they read from `opalx::moments::compute()`; they
@@ -336,48 +327,30 @@ the other requests of a tracking step.
 
 ### Reference-path geometry and projections {#d2d5-07}
 
-The solver loads the laboratory reference-path file once during lazy
-initialization and retains its device view. Each physical solve copies and
-transforms those points into the common solve axes. Segment directions, lengths
-and conservative bounds are rebuilt from this transformed geometry. An exact
-nearest-segment search produces each particle's local coordinates and segment
-index; the previous winning segment supplies an initial distance bound without
-restricting the search to nearby segments.
+`FFT2D5Algorithm::initialize()` lazily constructs a workspace containing
+`ReferencePath`, `SliceGrid`, `LineDensity` and `SlicePoisson`. Deferring this
+until the first solve lets OrbitThreader create the default design-path file.
+The laboratory path and its geometric search data are retained. Particle
+positions stay in their container reference frame; kernels map positions to
+the lab and rotate gathered fields back through a rigid transform in registers.
 
-With longitudinal MPI decomposition, the solver checks transverse coverage and
-temporarily stages projected coordinates for particle ownership transfer. A
-registered particle attribute carries the Cartesian positions through migration;
-the solver restores them and refreshes projections before deposition. Deposition
-and gathering reuse the current projections. Cached indices are not assumed to
-survive a change in particle ownership or order.
-
-In the performance implementation, reusable device and host scalar buffers carry
-segment lengths to an increasing-index exclusive prefix sum on the host and
-the prefixes back to the device. This preserves the original addition order.
-Independent bounds nodes are merged in one device kernel per tree level, with
-ordered launches completing children before parents. Geometry and projections
-are refreshed each solve; retained storage avoids repeated allocation when its
-size is unchanged.
+A solve calls `projectParticles(context)`, `depositCharge(context)`,
+`solveFields()` and `gatherFields(context)`. Projection finds the nearest path
+segment. Multiple ranks migrate particles to their longitudinal slabs, carrying
+the necessary particle data; projection caches must follow the resulting
+ownership and order. The solver does not rebuild the path in moving solve axes
+or transform whole containers to compute the fields.
 
 ### Native FFT workspace and cache {#d2d5-08}
 
-Each rank owns a reusable transverse backend, its normalized Green spectrum,
-batch buffers and native row executors. Only the transverse coordinates are
-transformed; local longitudinal planes remain independent batch entries.
-
-The performance implementation retains at most four x/y executor pairs. The
-full-capacity pair, when present, is pinned; remainder counts use least-recently-used
-eviction. Shared scratch grows to the largest workspace required by the retained
-or requested plans. Transverse shape or batch-capacity changes invalidate the
-cache and release its workspace. Changing the mesh spacing updates the Green
-spectrum without requiring different FFT executors. Eviction completes queued
-users before destroying their plans.
-
-The batched backend owns the complete electric-grid reset, including empty and
-vacated slices and optional potential output. The outer algorithm omits its
-duplicate reset only when that backend performs the solve. The serial slice
-fallback retains its reset. These ownership rules prevent stale fields while
-keeping the same FFT sizes, normalization and interpolation.
+`SliceGrid` owns deposition, field grids and occupied-slice work lists.
+`SlicePoisson` owns the reusable batched transverse FFT workspace and Green
+spectrum. `LineDensity` handles the longitudinal profile and closure. All
+transverse solves use local batches; the old `FFT2D5FieldStorage`, `Slice` and
+`FFT2D5Poisson` ownership chain and its serial fallback are removed.
+`migrateToSlabs()` handles longitudinal ownership transfer through IPPL without
+an OPALX migration patch. Grid resets cover slices written by the previous solve
+before the current occupied batches are written, preventing stale transverse fields.
 
 See [tracking and solver performance diagnostics](../user-guide/options.qmd#d2d5-09)
 for warmup, completed-device timing and overlapping timer scopes.
@@ -507,52 +480,14 @@ flowchart TB
         Restore --> Finish
     end
 
-    subgraph FFT2D5["FFT2D5Algorithm · all tracking-active containers"]
-        Start25("Require PARFFTX=FALSE and PARFFTY=FALSE<br/>Multiple MPI ranks require PARFFTZ=TRUE<br/>No BINS, Dirichlet plane or fixed domain")
-        Init25("First call: load ReferencePath<br/>Allocate persistent staging fields<br/>One reusable native transverse workspace per rank<br/>Local slice batches when configured or distributed")
-        Frame25("Clear active E/B<br/>Map particles and the laboratory reference path<br/>into common solve axes")
-        Geometry25("Rebuild segment geometry<br/>and conservative bounds hierarchy")
-        Project25("Find exact nearest segments<br/>Cache local coordinates and segment indices")
-        Distributed25{"Multiple MPI ranks?"}
-        Migration25("Check transverse coverage<br/>Stage projected positions and transfer ownership<br/>Restore Cartesian positions")
-        PostProject25("Refresh projections after migration")
-        Scatter25{"SCATTERLONGITUDINALLY"}
-        Trilinear("Trilinear CIC<br/>Across adjacent slices")
-        Bilinear("Bilinear CIC<br/>Into a single slice")
-        Solve25("Combine active-container charge<br/>Normalize and solve every transverse OPEN slice")
-        Ghost25("CLOSEDRING: longitudinal boundaries<br/>TRUE: wrap charge and ghost slices<br/>FALSE: zero field and line-density end ghosts")
-        Mode25{"PIPEMODE"}
-        None25("Skip line-density calculation<br/>No longitudinal field contribution")
-        Open25("Line-density gradient<br/>Open longitudinal model")
-        Circular25("Line-density gradient<br/>Cylindrical-pipe longitudinal model")
-        Plates25("Line-density gradient<br/>Parallel-plates longitudinal model")
-        Gather25("Gather transverse laboratory E<br/>Construct B from the mean longitudinal velocity<br/>Apply the longitudinal closure<br/>Rotate fields out of the local path basis")
-        Finish25("Restore active R/P and tracker-axis E/B")
-
-        Start25 --> Init25
-        Init25 --> Frame25
-        Frame25 --> Geometry25
-        Geometry25 --> Project25
-        Project25 --> Distributed25
-        Distributed25 -->|No| Scatter25
-        Distributed25 -->|Yes| Migration25
-        Migration25 --> PostProject25
-        PostProject25 --> Scatter25
-        Scatter25 -->|TRUE| Trilinear
-        Scatter25 -->|FALSE| Bilinear
-        Trilinear --> Solve25
-        Bilinear --> Solve25
-        Solve25 --> Ghost25
-        Ghost25 --> Mode25
-        Mode25 -->|NONE| None25
-        None25 --> Gather25
-        Mode25 -->|OPEN| Open25
-        Open25 --> Gather25
-        Mode25 -->|CIRCULAR| Circular25
-        Circular25 --> Gather25
-        Mode25 -->|PLATES| Plates25
-        Plates25 --> Gather25
-        Gather25 --> Finish25
+    subgraph FFT2D5["FFT2D5Algorithm · active containers"]
+        Start25("Validate path/slab configuration")
+        Init25("initialize: retained path, grid, line density, batched FFT workspace")
+        Project25("projectParticles: lab projection; migrate to slabs on multiple ranks")
+        Deposit25("depositCharge: matching slice shape and line profile")
+        Solve25("solveFields: occupied transverse batches and longitudinal closure")
+        Finish25("gatherFields: rotate E/B to reference axes in registers")
+        Start25 --> Init25 --> Project25 --> Deposit25 --> Solve25 --> Finish25
     end
 
     Result(["Return work counts | SpaceChargeSolver updates cumulative diagnostics"])
