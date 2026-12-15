@@ -1068,6 +1068,150 @@ they are not a mesh, particle-number, or timestep-convergence result. A clean
 comparison of the two `SCFIELDUPDATE` conventions with the production field
 reconstruction remains to be added.
 
+### Analytic cold-sphere benchmarks {#analytic-cold-sphere}
+
+A cold electron sphere with a nonuniform radial density provides an independent
+nonlinear reference for space-charge tracking. The free-space case has a
+relativistic shell solution; adding a grounded plane gives a separate
+short-time launch-field benchmark. Both references are generated from the
+model, without fitting OPALX tracking output.
+
+#### Free-space relativistic shell solution {#cold-sphere-shell-model}
+
+Let $Q<0$ be the signed total charge, $R$ the initial sphere radius in metres,
+and $a\in[0,R]$ a shell's initial radius. The initial density and enclosed charge
+are
+
+$$
+\rho_0(a)=\frac{5Q a^2}{4\pi R^5},\qquad
+Q_{\rm enc}(a)=Q\left(\frac aR\right)^5.
+$$
+
+The electrons are initially at rest in the sphere frame. Spherical symmetry
+and the absence of shell crossing keep the enclosed charge fixed along each
+shell. With electron charge $q_e=-e$, mass $m_e$ and shell radius $r(a,\tau)$,
+energy conservation gives
+
+$$
+\begin{aligned}
+\gamma_r&=1+\eta(a)\left(1-\frac ar\right),
+&u_r&=\frac{p_r}{m_ec}=\sqrt{\gamma_r^2-1},\\
+\eta(a)&=\frac{q_e Q_{\rm enc}(a)}{4\pi\varepsilon_0m_ec^2a}
+       =\frac{e|Q|}{4\pi\varepsilon_0m_ec^2R}\left(\frac aR\right)^4.
+\end{aligned}
+$$
+
+Here $\tau$ is sphere-frame time in seconds, and the outward branch has
+$\tau\ge0$. For $r=a(1+h^2)$, the flight time is determined by the monotone
+relation
+
+$$
+\frac{c\tau\sqrt\eta}{2a}=F(h;\eta),\qquad
+F(h;\eta)=
+\frac{(1+\eta)h\sqrt{2+(2+\eta)h^2}}{2(2+\eta)}
++\frac{\operatorname{asinh}\!\left(h\sqrt{(2+\eta)/2}\right)}{(2+\eta)^{3/2}}.
+$$
+
+The central shell follows by continuity. This is a nonlinear continuum
+solution, not a uniform-density linear-envelope approximation. It assumes
+free space, zero initial thermal spread, no applied fields, and spherical
+symmetry. It excludes conducting boundaries, collisions and shell crossing.
+
+For a lab boost $\beta_0c$ along $z$, write $\mu=\cos\theta$ and
+$\Gamma_0=(1-\beta_0^2)^{-1/2}$. At a common laboratory time $t$, each shell
+point must satisfy
+
+$$
+\frac{t}{\Gamma_0}=\tau+\frac{\beta_0\mu r(a,\tau)}c,\qquad
+z-\beta_0ct=\frac{\mu r(a,\tau)}{\Gamma_0},\qquad
+u_z=\Gamma_0\bigl(\mu u_r+\beta_0\gamma_r\bigr).
+$$
+
+The transverse positions and momenta are unchanged by this boost. The
+reference evaluates the simultaneity condition separately at each quadrature
+point, including at launch; the time-reversed extension has even radius and
+odd radial momentum. Simply contracting one common sphere-time snapshot does
+not give the same lab-time distribution.
+
+Continuum moments use the normalized radial weight $5a^4\,da/R^5$ and an
+isotropic angular average. In the sphere frame,
+$\langle x^2\rangle=\langle r^2\rangle/3$,
+$\langle u_x^2\rangle=\langle u_r^2\rangle/3$ and
+$\langle xu_x\rangle=\langle ru_r\rangle/3$. At common lab time, the transformed
+coordinates are centred before computing the normalized RMS emittance
+
+$$
+\epsilon_{n,x}=\sqrt{\langle\widetilde x^2\rangle
+\langle\widetilde u_x^2\rangle-
+\langle\widetilde x\widetilde u_x\rangle^2},
+\qquad u_x=p_x/(m_ec).
+$$
+
+Positions and this emittance are reported in metres and metre-radians,
+respectively; normalized momenta are dimensionless. Nonlinear expansion can
+generate RMS emittance from a cold launch without thermal pressure.
+
+#### Grounded-plane short-time reference {#grounded-sphere-model}
+
+Place the sphere centre at $\mathbf c=(0,0,d)$ above the grounded plane $z=0$,
+with $d>R$. For $\mathbf s=\mathbf x-\mathbf c$ inside the real sphere and
+mirror centre $\mathbf c^*=(0,0,-d)$, the launch electric field is
+
+$$
+\mathbf E_0(\mathbf x)=\frac{Q}{4\pi\varepsilon_0R^5}
+|\mathbf s|^2\mathbf s
+-\frac{Q}{4\pi\varepsilon_0}
+\frac{\mathbf x-\mathbf c^*}{|\mathbf x-\mathbf c^*|^3}.
+$$
+
+The mirror has charge $-Q$. Every real-sphere point lies outside the reflected
+sphere, so its launch image field equals that of a point charge at the mirror
+centre. The real sphere's field is the nonlinear interior field above.
+
+The regression uses the nonrelativistic launch acceleration
+$\mathbf a_0=q_e\mathbf E_0/m_e$, held fixed for the short comparison interval:
+
+$$
+\mathbf x(t)\simeq\mathbf x_0+\mathbf v_0t+\tfrac12\mathbf a_0t^2,
+\qquad
+\mathbf u(t)\simeq\mathbf u_0+\mathbf a_0t/c.
+$$
+
+Moments are evaluated on the same deterministic launch points as the tracking
+run. The centroid displacement is measured relative to the drifting reference.
+This tests the initial image force and its short-time response; it is not an
+exact solution for the later asymmetric evolving charge distribution. The
+small lab drift also makes the omitted relativistic corrections negligible
+for this specific tolerance and interval, rather than for arbitrary boosts.
+
+#### Regression cases and acceptance scope {#cold-sphere-regressions}
+
+The cases are in `RegressionTests/` of the
+[OPALX regression repository](https://github.com/OPALX-project/regression-tests-x).
+Both use `TYPE=AXISYMMETRIC`, midpoint LF2/Boris and fresh field solves.
+
+::: {.table-responsive tabindex="0" role="region" aria-label="Cold-sphere analytic regression cases"}
+| Case | Launch and discretization | Analytic checks |
+|---|---|---|
+| [`RZ-ColdSphere`](https://github.com/OPALX-project/regression-tests-x/tree/master/RegressionTests/RZ-ColdSphere) | $Q=-200$ pC, $R=10$ mm, $\beta_0=0.01$; 8192 reflected Sobol particles, $30\times64$ radial–axial cells, twenty 50 ps steps; no cathode images. | All twenty clocks, charge and population; RMS sizes within 0.5%; normalized emittances within 7.5% over 0.5–1 ns. The continuum reference uses 128 radial and 24 polar Gauss–Legendre nodes. |
+| `RZ-GroundedSphere` (local case) | $Q=-2$ nC, $R=10$ mm, $d=11$ mm and $\beta_0=0.001$; 4096 octant-reflected Halton particles, $32\times64$ cells, eight 1 ps steps; grounded plane at $z=0$. | Centroid displacement, RMS-size changes from launch and normalized-momentum spreads within 3% of their field-induced reference changes at all eight times, plus clocks, charge and population. |
+:::
+
+The free-space reference and its equations are implemented in
+[`RZ-ColdSphere/make_analytic_reference.py`](https://github.com/OPALX-project/regression-tests-x/blob/master/RegressionTests/RZ-ColdSphere/make_analytic_reference.py).
+The grounded case's local `RZ-GroundedSphere/validate.py` generates its launch
+and short-time reference; that case is not yet in the published regression
+repository. Its test name and path here identify the local implementation,
+without implying that a public download exists.
+
+Run each case through its `.local` wrapper to include the case-specific
+all-sample validator. A runner using only `.rt` checks the final reference row;
+it does not establish the complete time-window checks above. These are
+regression acceptance tolerances, not estimates of general solver accuracy.
+Mesh, particle-count and timestep convergence, and the grounded reference's
+short-time validity, require separate assessment for new applications.
+
+
 ## Assumptions and known limitations {#field-solver-limitations}
 
 The list covers the models documented above; other solver families remain to
