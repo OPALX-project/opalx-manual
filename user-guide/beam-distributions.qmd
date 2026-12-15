@@ -135,8 +135,10 @@ ellipsoid.
 :::
 
 Non-file distributions require `PC`, `ENERGY`, or `GAMMA` on `BEAM`.
-`FROMFILE` and `EMITTEDFROMFILE` contain absolute normalized momenta and reject
-those three beam-energy attributes.
+`FROMFILE` and `EMITTEDFROMFILE` contain absolute normalized momenta. Optional
+beam `PC`, `ENERGY` or `GAMMA` sets the reference magnitude without rescaling the
+file particles; `REFDIRECTION` optionally supplies its direction. See
+[reference energy](beam.qmd#reference-energy).
 
 ### `UNIFORM` {#uniform}
 
@@ -361,7 +363,7 @@ at most that many records from the beginning of the file.
 |---|---|
 | Required | `FNAME`, positive `NPARTDIST` |
 | Source | `R0*`, `P0*`, `T0`; `EMISSIONMODEL=NONE` only |
-| Beam | Omit `PC`, `ENERGY`, and `GAMMA` |
+| Beam | Optional `PC`, `ENERGY` or `GAMMA` sets the reference magnitude; optional `REFDIRECTION` requires that magnitude. File momenta remain absolute. |
 :::
 
 The first non-comment line is the declared count, the second is a header, and
@@ -407,7 +409,7 @@ spacetime records and releases them at per-record birth times.
 | Resolution | `EMISSIONSTEPS` |
 | Optional window | `EMITTED=TRUE` plus flat-top pulse parameters |
 | Source | `R0*`, `P0*`, `T0`; `EMISSIONMODEL=NONE` only |
-| Beam | Omit `PC`, `ENERGY`, and `GAMMA` |
+| Beam | Optional `PC`, `ENERGY` or `GAMMA` sets the reference magnitude; optional `REFDIRECTION` requires that magnitude. File momenta remain absolute. |
 :::
 
 Legacy rows are positional: `x px y py t pz [bin]`. The positive-integer `bin`

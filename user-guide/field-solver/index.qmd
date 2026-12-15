@@ -58,8 +58,12 @@ TRACK, LINE=Line1, BEAM=Beam1,
 ENDTRACK;
 ```
 
-For an active solver, `BEAM.BCHARGE` must be nonzero once more than one
-macroparticle is present. Use `TYPE=NONE` when self-fields should be disabled.
+For active Cartesian PIC and FFT2D5 solves, zero macroparticle charge is
+rejected once the corresponding population gate is passed; normally set
+`BEAM.BCHARGE` consistently with `NALLOC`. This is not a universal rule for
+every backend: `KV` uses its explicit `CURRENT`, independent of `BCHARGE` and
+sample length, while `AXISYMMETRIC` clears fields and skips the solve when the
+absolute weighted source charge is zero. Use `TYPE=NONE` to disable self-fields.
 
 ## Solver types {#solver-backends}
 
@@ -551,9 +555,11 @@ $2p$ percent. A degenerate span is clamped to $1\,\mu\mathrm m$. If load
 balancing repartitions the field layout, OPALX updates fields and particles
 before refreshing backend-owned FFT state.
 
-Zero or one global particle produces zero self-field without a solve. For two
-or more particles, an active backend rejects zero per-particle charge; this
-usually means `BCHARGE` is missing from `BEAM`.
+In the Cartesian PIC path, zero or one global particle produces zero self-field
+without a solve. With two or more particles, its active Poisson backend rejects
+zero per-particle charge; this usually means `BCHARGE` is missing. The analytic
+KV and annular solvers have their own source and covariance rules, described
+in their solver sections.
 
 ## Boundary conditions {#boundary-conditions}
 

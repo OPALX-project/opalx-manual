@@ -259,7 +259,12 @@ only on rank zero.
 rechecks compatibility and requires one fresh, fully emitted beam with a generated
 distribution. `ParallelTracker` uses the solved laboratory reference and rigid
 orbit-local frame, independently of the sampled centroid. Species, mass, charge,
-momentum and ring name are checked, but no lattice or field fingerprint is stored.
+momentum and ring name are checked. `ClosedOrbitInitialState` also retains an
+encoding of the supported lattice configuration; `validateLattice()` compares
+the live configuration before handover. Changed fields, geometry or placement
+require fresh COF/MATCH results, while an equivalent redeclaration is accepted.
+A new COF-supported element or end-field model must extend this configuration
+capture; runtime caches are not part of the comparison.
 The [handover rules](../user-guide/tracking.qmd#opalx-initial-orbit) describe the
 user-visible restrictions.
 
@@ -268,9 +273,13 @@ its production Boris integration and a return plane normal to the launch
 momentum. Their timestep convergence must be established separately. For explicit
 `TURNS`, `DirectedTurnCounter` and `track_reference::advanceInBeamline` localize
 the final reference return by reintegration. The terminal timestep is shared
-collectively and used for the whole bunch. The current implementation requires
-one fully emitted container, no self-fields, and the supported static lattice;
-it does not project particle coordinates onto the return plane.
+collectively and used for the whole bunch. Explicit turn localization requires one fully emitted container and the
+supported lattice, but does not universally exclude space charge. The bunch
+receives its ordinary field update over the accepted, possibly shortened step;
+the stop plane follows the external-field reference. Boundary-step retries are
+a separate, stricter policy: the tracker permits eligible bare configurations
+and the stateless KV closure, while ordinary PIC solves are not retried. The
+tracker does not project particle coordinates onto the return plane.
 
 ## Tune Computation
 
