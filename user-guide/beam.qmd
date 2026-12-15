@@ -31,6 +31,7 @@ charge. The named emission-source list must exist when `RUN` resolves the beam.
 | `CHARGE` | species value | $e$ | Charge in proton-charge units. It also determines the macroparticle charge sign. |
 | `ENERGY` | unset | GeV | Total charged-particle energy; must exceed `MASS`. |
 | `PC` | unset | GeV/$c$ | Reference momentum; must be positive. |
+| `REFDIRECTION` | `{0,0,1}` when omitted | dimensionless vector | Nonzero length-three direction, normalized by OPALX. For file sources only, with explicit `PC`, `ENERGY` or `GAMMA`; sets the beamline-frame reference direction, not a rotation of file records. |
 | `GAMMA` | unset | - | Reference Lorentz factor; must be greater than one. |
 | `BCHARGE` | `0` | C | Bunch-charge magnitude used with `NALLOC` to calculate macroparticle charge. |
 | `NALLOC` | required | particles | Positive allocation and macroparticle-weight baseline. Real input is converted to an integer size. |
@@ -52,9 +53,19 @@ For generated distributions, set one of `GAMMA`, `ENERGY`, or `PC`. If more
 than one is supplied, the implementation currently uses `GAMMA` before
 `ENERGY`, and `ENERGY` before `PC`; relying on that precedence is discouraged.
 
-`FROMFILE` and `EMITTEDFROMFILE` carry absolute particle momenta. A beam using
-either type must omit all three reference-energy attributes. See
-[Beam and Distributions](beam-distributions.qmd) for their file conventions.
+`FROMFILE` and `EMITTEDFROMFILE` carry absolute particle momenta. `PC`,
+`ENERGY` or `GAMMA` is optional for these sources: an explicit value sets the
+reference momentum without scaling the momenta read from the file. Omitting the
+value retains the normal initial reference setup; particle momenta still come
+from the file.
+
+With an explicit reference magnitude, `REFDIRECTION={dx,dy,dz}` selects its
+direction in the beamline frame. Supply exactly three components with nonzero
+norm; OPALX normalizes the vector. Omitting it selects `{0,0,1}`. An explicit
+`REFDIRECTION` requires an explicit reference magnitude and at least one file
+source; it is not accepted for an entirely generated source setup. Source
+`R0*`/`P0*` offsets retain their separate meaning. See
+[Beam and Distributions](beam-distributions.qmd) for the file conventions.
 
 ## Allocation and sources
 

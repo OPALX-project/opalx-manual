@@ -43,3 +43,22 @@ check. The OpenMP build with unit tests, the CUDA, HIP, and SYCL compilation,
 and the serial smoke tests run only with the `smoke-compile-checks` label; add
 it when the change is ready for those checks. The smoke tests run fast
 regression cases and compare their results to maintained, trusted references.
+
+## Installed-package verification {#install-verification}
+
+With `OPALX_ENABLE_UNIT_TESTS=ON`, the `opalx_install` CTest entry has the label
+`install`. After building, run:
+
+```bash
+ctest --test-dir build_serial -L install --output-on-failure
+```
+
+The test installs the build into a temporary test prefix, launches the installed
+CLI and builds a separate H5hut consumer from the installed package. The
+consumer performs collective parallel particle writes/reads and checks the
+round-trip data on one rank and, when an MPI launcher is configured, two ranks.
+This tests the selected configuration;
+it does not certify arbitrary relocation, compilers, MPI implementations or
+all system-library combinations. Keep the configured MPI launcher, compiler
+runtimes and accelerator libraries available in the execution environment.
+The CTest timeout is 900 s. See [dependency deployment](../reference/configuration.qmd#h5hut-installation).

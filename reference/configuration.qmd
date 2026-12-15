@@ -144,6 +144,31 @@ OPALX rather than being independent user options:
 The values are applied through the OPALX CMake presets and forwarded to the
 IPPL build; they are not independent OPALX build options.
 
+## Installing HDF5 and H5hut dependencies {#h5hut-installation}
+
+With bundled H5hut, `cmake --install` installs its library, public headers,
+license and CMake package files alongside OPALX. The selected static/shared
+build controls the bundled library form. An installed H5hut dependency is
+consumed from its existing prefix; it is not rebuilt or automatically copied
+into the OPALX installation. Deploy its runtime libraries separately when
+required.
+
+Use parallel HDF5 and H5hut built with the same MPI implementation and compatible
+compiler/toolchain as OPALX. The bundled-H5hut configuration recognizes parallel
+installed HDF5 2.x as well as supported HDF5 1.x packages. This does not make an
+arbitrary serial HDF5 installation suitable for collective checkpoint I/O.
+
+```bash
+cmake --build build
+cmake --install build --prefix /path/to/opalx-install
+```
+
+Configure installed dependencies with `OPALX_USE_INSTALLED_HDF5=ON` and/or
+`OPALX_USE_INSTALLED_H5HUT=ON` and appropriate package prefixes. Check the resolved
+package and link targets in the configure output. A successful compile alone
+is insufficient: use the [install test](../developer-guide/build-test-ci.qmd#install-verification)
+to exercise the installed executable and downstream H5hut use.
+
 ## Inspect a configured build
 
 After configuration, use CMake's cache listing to confirm the effective values:

@@ -42,6 +42,8 @@ ENDTRACK;
 | `ZSTOP` | `{1e6}` m | Stop-position schedule. |
 | `T0` | `0` s | [With `INITIALORBIT`, inherited from COF; an explicit value must match. Otherwise stored but not forwarded to `ParallelTracker`; source timing uses `EMISSIONSOURCE.T0`.]{#ug-19-02} |
 | `TIMEINTEGRATOR` | `LF2` | [`LF2` selects Boris; `RK4` selects the restricted straight-line four-stage update below.]{#ug-19-05} |
+| `DTSCINIT` | `1e-12` s | Registered legacy adaptive control, stored in `Track` state but not consumed by the current production steppers. |
+| `DTAU` | `-1` | Registered legacy adaptive accuracy control; likewise inactive in current production stepping. |
 | `STEPSPERTURN` | `720` | Nominal steps per turn for spectral tune analysis; otherwise inactive in normal tracking. |
 | `EKINSTOP` | `0` (disabled) | Positive reference kinetic-energy target in GeV for [single-gap cyclotron acceleration](cyclotron.qmd#accelerated-beam). |
 :::

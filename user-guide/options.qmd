@@ -43,6 +43,39 @@ version is advanced. An older code with no newer registered changes, an equal
 code, or a future code passes this check. Passing it does not certify that the
 input is valid or compatible with every release.
 
+## Command-line arguments {#command-line-arguments}
+
+Use `opalx [options] input.in`, or specify the input with `--input`. One input
+file is accepted. These are executable arguments, not `OPTION` attributes:
+
+| Argument | Value / default | Effect |
+|---|---|---|
+| `input.in` or `--input <file>` | required for tracking | Positional or explicit input filename; do not supply both. |
+| `--restart [<checkpoint>]` | default `<input-base>_checkpoint.h5` | Continue a checkpoint; see [restart formats](../reference/file-formats.qmd#checkpoint-restart). |
+| `--2D5BatchSize <n>` | positive integer; default `64` | FFT2D5 slice batch capacity, capped by local slab size. |
+| `--info <n>` | integer; runtime default `0` | Logging verbosity; levels 1–5 are described below. |
+| `--overallocate <factor>` | numeric factor | IPPL communication-buffer overallocation setting. |
+| `--help`, `-h`, `-help` | no value | Print OPALX help and exit. |
+| `--help-command <command>` | e.g. `TRACK` | Print registered input-command help and exit. |
+| `--version` | no value | Version information; IPPL initialization may handle this before OPALX. |
+| `--version-full` | no value | Extended OPALX/build information. |
+| `--git-revision` | no value | Source revision. |
+
+```bash
+opalx case.in --info 2 --2D5BatchSize 128
+opalx --help-command TRACK
+```
+
+Kokkos has additional build-dependent runtime arguments; `opalx --kokkos-help`
+shows that build's runtime help. MPI launcher options, such as `mpiexec -n 2`,
+belong before the executable. Do not assume every IPPL option is accepted by
+the later OPALX parser. The built-in OPALX summary omits some accepted options,
+including `--info` and `--overallocate`.
+
+There is no `--test`, `--dry-run` or validation-only input mode. Parsing executes
+commands such as `RUN`, `COF` and `MATCH`; `MAXSTEPS={0}` is not a complete
+non-executing validation. Help options do not validate a simulation input.
+
 ## Command-line logging
 
 Pass `--info N` after the input file to show messages through level `N`:

@@ -27,54 +27,124 @@ This chapter is the physics-level counterpart to the
 guide documents input choices and current runtime behavior; this chapter will
 derive the model, state its approximations, and collect numerical validation.
 
-::: {.callout-note title="Documentation skeleton"}
-The headings below define the intended scope. The sections on
-[FFT2D5 longitudinal fields](#physics-fft2d5-longitudinal),
-[P3M](#physics-p3m), [cathode image fields](#physics-dirichlet-boundaries), and
-[binned rest-frame space charge](#physics-binned-space-charge) are written.
-The remaining headings contain only short writing prompts so that equations
-and claims can be added after they are checked against the implementation and
-benchmark cases.
+::: {.callout-note title="Model and validation scope"}
+The common Cartesian PIC construction below complements the solver-specific
+FFT2D5, P3M, axisymmetric and cathode-image sections. Each model has its own
+boundary, frame and source assumptions. A successful field solve or regression
+comparison is not a convergence result for every application; numerical
+resolution and model suitability must be assessed separately.
 :::
 
 ## Scope and notation {#field-solver-scope}
 
-Define the charge, field, coordinate, unit, and sign conventions used throughout
-the chapter. State which parts apply to all solvers and which are specific to
-space charge.
+Macroparticle charges $q_p$ are signed coulombs, positions are in metres,
+physical electric fields in V/m and magnetic fields in tesla. Particle momentum
+is stored as $\mathbf u=\mathbf p/(mc)$; the pusher uses the physical species
+charge-to-mass ratio, not the macroparticle weight. Distinguish the laboratory,
+tracking/reference and beam-aligned solve axes. A rigid change of axes is not
+a Lorentz boost. The analytic KV backend supplies force-equivalent fields,
+not a physical self-field decomposition; see the
+[KV model](../linear-transfer-maps.qmd#coasting-kv-matching).
 
 ## Governing electrostatic model {#governing-electrostatic-model}
 
-State the quasi-static approximation and the physical problem solved in the
-selected bunch frame.
+Cartesian PIC approximates the bunch self-field by an electrostatic problem
+in the selected solve/rest frame, with fields transformed for the tracking
+kick. It neglects radiation and general retarded interparticle dynamics.
+Monolithic and binned modes differ in their source partition and boost;
+FFT2D5 uses an independent slice model and the axisymmetric solver uses one
+fixed cylindrical axis. Their separate derivations must not be inferred from
+the Cartesian mesh equation alone.
 
 ### Poisson equation {#poisson-equation}
 
-Introduce the source term, potential, electric field, and boundary data.
+For physical rest-frame quantities,
+
+$$
+-\nabla'^2\phi'=\rho'/\varepsilon_0,\qquad
+\mathbf E'=-\nabla'\phi'.
+$$
+
+`OPEN` represents isolated free space using a doubled-grid convolution and the
+selected Green-function discretization. `FFT` represents a fully periodic
+source; its zero-mean Poisson problem removes the neutralizing background.
+The P3M long/short-range split and optional cathode images are described in
+[their own sections](#physics-p3m). A numerical box for an open convolution
+is not a conducting pipe. Boundary labels alone do not supply a Dirichlet
+surface mesh or arbitrary conductor geometry.
 
 ### Self-field force {#self-field-force}
 
-Connect the solved fields to the force applied by the tracker, including any
-frame transformation required before the particle push.
+After the rest-frame field is transformed back, a particle experiences
+$\mathbf F=q(\mathbf E+\mathbf v\times\mathbf B)$. For the common-velocity
+longitudinal boost, transverse lab electric fields grow by $\gamma$, while the
+magnetic contribution reduces the transverse force to the familiar
+$q\mathbf E_\perp/\gamma^2$ for a particle moving at that same boost velocity.
+Do not apply this reduction again to fields that have already been transformed
+for the Lorentz pusher. Velocity spread, frame choice and the model's magnetic
+closure require the solver-specific treatment below.
 
 ## Particle-mesh discretization {#particle-mesh-discretization}
 
-Describe the complete particle-in-cell cycle and identify the discrete
-quantities that live on particles and on the mesh.
+A Cartesian field update selects source particles, establishes the solve
+frame and domain, deposits weighted charge, normalizes the mesh source for the
+backend, solves Poisson's equation, and gathers the reconstructed vector field.
+Particle positions and momenta remain particle data; the charge and electric
+arrays belong to the field storage. Domain changes or MPI repartitioning must
+refresh the associated layouts, particle ownership and backend state before
+the next scatter or gather. No mesh stage by itself advances particle time.
 
 ### Charge deposition {#charge-deposition}
 
-Specify the particle shape, weighting rule, normalization, and treatment of
-ghost cells.
+`ParticleMeshFieldTransfer` uses IPPL cloud-in-cell scatter and gather. For
+selected sources and tensor-product linear weights $S_{ip}$,
+
+$$
+W_i=\sum_p q_p\Delta t_p S_{ip},\qquad \sum_i S_{ip}=1
+$$
+
+away from domain clipping. The implementation temporarily stores $q_p\Delta t_p$
+in the particle timestep attribute, scatters that attribute, then restores the
+timesteps. The backend normalization uses the full step $\Delta t$, boost
+normalizer $\gamma$ and, when requested, current cell volume $\Delta V$:
+
+$$
+\rho_i^{\rm storage}=\frac{K\,W_i}{\gamma\Delta t\Delta V}+b_i.
+$$
+
+Here $K$ is the adapter coupling constant; omit $\Delta V$ when the adapter does
+not request volume normalization. The storage array may already include
+$1/\varepsilon_0$ and is not universally a raw SI charge-density diagnostic.
+For periodic FFT, the uniform shift is
+$b_i=-KQ_{\rm selected}/(\gamma V_{\rm domain})$; isolated OPEN and P3M do not
+use that periodic neutralizing-background shift. With full particle durations,
+$\Delta t_p/\Delta t=1$; emitted particles can contribute a fractional source.
+Image-only passes reflect the selected positions and reverse source charge,
+then restore both after deposition. Shared/ghost grid contributions must be
+combined by the distributed interpolation operation; they are not extra
+physical source particles.
 
 ### Mesh solve {#mesh-solve}
 
-Define the discrete Poisson operator or convolution used by each solver family.
+The Poisson adapter binds charge and electric fields to the selected native
+IPPL backend. Periodic FFT solves the compatible zero-mean periodic problem;
+OPEN uses the selected isolated Green convolution. `GREENSF` changes kernel
+discretization where supported, not the requested physical boundary condition.
+P3M adds its separate near-field contribution to the mesh result. The adapter
+capabilities determine normalization, background subtraction and shifted-Green
+support. Reusing an FFT plan does not reuse a previously solved physical field.
 
 ### Field reconstruction and interpolation {#field-reconstruction}
 
-Explain how the electric field is reconstructed and interpolated back to
-particle positions.
+The configured native backend produces the potential gradient/electric vector
+on its mesh. CIC gather applies the corresponding particle shape to the mesh
+field. `GatherMode::Add` accumulates a solve pass; assignment replaces the
+destination. Binned and image passes must therefore preserve their specified
+accumulation order. The rest/lab field transformation and the restoration of
+tracking axes occur around these operations. Interpolation consistency and
+charge conservation alone do not prove exact energy conservation or zero
+particle self-force; validate those properties for the chosen boundary,
+Green kernel, mesh and timestep.
 
 ## Frames and relativistic transformations {#frames-transformations}
 
@@ -993,7 +1063,14 @@ charge during emission. See the [tracking restrictions](../../user-guide/trackin
 
 ## Numerical accuracy and convergence {#numerical-accuracy-convergence}
 
-Collect the error sources that should be varied in convergence studies.
+Refine mesh spacing, numerical box size, timestep and particle number
+independently. For binned solves also vary bin resolution; for cathode cases
+resolve source-plane placement and image lifetime. Check longitudinal and
+transverse observables, not just process completion. Separate the model's
+approximations from deposition/gradient/gather errors and from time-integration
+errors. Compare one- and multiple-rank runs at fixed physical inputs, allowing
+for reduction-order roundoff. A smaller timestep does not remove a mesh or
+sampling error, and a finer grid at fixed particle count can increase noise.
 
 ### Mesh resolution {#mesh-resolution}
 
@@ -1033,8 +1110,15 @@ timestep-convergence study.
 
 ## Domain decomposition and load balancing {#domain-decomposition}
 
-Explain which mathematical data are repartitioned and why the field, particle,
-and solver state must be refreshed in a defined order.
+Cartesian domain updates can alter mesh bounds and particle ownership. Field
+storage, mesh/layout and particle layout must remain mutually consistent;
+Poisson adapters must rebind or rebuild backend state when the relevant shape
+or decomposition changes. Deposited ghost contributions and gathered boundary
+fields require their distributed exchanges before use. FFT2D5 instead owns
+fixed reference-path slabs and migrates to them; axisymmetric target-slab
+parallelism retains tracker particle ownership. See the
+[developer ownership/flow diagrams](../../developer-guide/space-charge-solver-architecture.qmd)
+for these distinct paths.
 
 ## Current implementation architecture {#field-solver-architecture}
 

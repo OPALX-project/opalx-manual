@@ -246,6 +246,15 @@ classDiagram
         }
     }
 
+    namespace CoastingKV {
+        class CoastingKvAlgorithm:::pic {
+            ownedCoastingKvConfig
+            borrowedParticleContainer
+            solve(context)
+            requiresEmissionPopulation() false
+        }
+    }
+
     %% Setup and runtime
     TrackRun ..> ConfigBuilder : setup reads parser objects
     ConfigBuilder ..> SpaceChargeConfig : builds and validates
@@ -266,6 +275,8 @@ classDiagram
     SpaceChargeAlgorithm <|-- CartesianPIC3DAlgorithm
     SpaceChargeAlgorithm <|-- FFT2D5Algorithm
     SpaceChargeAlgorithm <|-- AxisymmetricRZAlgorithm
+    SpaceChargeAlgorithm <|-- CoastingKvAlgorithm
+    CoastingKvAlgorithm --> ParticleContainer : borrows one; no migration
     AxisymmetricRZAlgorithm *-- AnnularPoissonSolver
     AxisymmetricRZAlgorithm --> ParticleContainer : borrows one, retains ownership
 
@@ -361,6 +372,45 @@ host access to the field arrays. See [reuse controls](../user-guide/field-solver
 and the [physical assumptions](../physics/field-solver/index.qmd#physics-axisymmetric).
 
 
+
+### Coasting KV ownership and solve flow {#coasting-kv-architecture}
+
+`makeSpaceChargeSolver()` constructs `CoastingKvAlgorithm` for one container.
+The algorithm owns its `CoastingKvConfig` and borrows the particle container;
+it has no mesh, Poisson backend, migration buffers or solved-field cache.
+The reference must have finite nonzero species charge and positive mass and
+momentum. Spin storage and an emitting solve context are rejected.
+
+An inactive container returns without work. An active call clears its self-field
+arrays; zero `CURRENT` then returns zeros. For positive current, the algorithm
+enters the beam-aligned solve frame and requests `Moment::Spread` from
+`moments::compute()`. This collective request supplies the unweighted global
+centroid and transverse spatial covariance $C$, including ranks with no local
+particles. At least three particles and a resolved positive-definite covariance
+are required. The prescribed current, not `BCHARGE` or longitudinal sample
+length, sets $\lambda=\operatorname{sign}(q)I/(\beta_0c)$.
+
+The device kernel writes the force-equivalent fields
+
+$$
+\mathbf E_{\rm eff,\perp}=
+\frac{\lambda}{4\pi\varepsilon_0\gamma_0^2}
+\left(C+\sqrt{\det C}\,I_2\right)^{-1}
+(\mathbf r_\perp-\overline{\mathbf r}_\perp),\qquad
+E_{\rm eff,z}=0,\quad\mathbf B=0.
+$$
+
+These are the reference-velocity transverse Lorentz force divided by charge,
+not physical electromagnetic self-fields. The linear interior closure is
+extended to every valid sample, not replaced by an exterior-field solution.
+Invalid targets are skipped after the initial field clear. The kernel completes
+before the frame is restored; `leaveSolveFrame()` also runs on exceptions.
+Particle ownership is unchanged. The result reports no Poisson backend solves
+or redistributions. `requiresEmissionPopulation()` is false, so the ordinary
+`MINBINEMITTED` gate is bypassed; invalid positive-current moments cause an
+error instead of silently switching off the force. See the
+[physical KV model](../physics/linear-transfer-maps.qmd#coasting-kv-matching)
+and [input restrictions](../user-guide/field-solver/index.qmd#solver-kv).
 
 ### Binned traversal order {#binned-traversal-order}
 
@@ -558,11 +608,24 @@ flowchart TB
         RZScale --> RZGather
     end
 
+    subgraph CoastingKVFlow["CoastingKvAlgorithm: one injected container"]
+        KVStart[Validate one active non-emitting container] --> KVClear[Clear self-fields]
+        KVClear --> KVZero{Zero current?}
+        KVZero -->|Yes| KVDone[Return with no backend solve]
+        KVZero -->|No| KVFrame[Enter solve frame; request global Spread]
+        KVFrame --> KVCheck[Require resolved positive covariance]
+        KVCheck --> KVFields[Write effective transverse E; B and Ez zero]
+        KVFields --> KVRestore[Complete kernels and restore frame, also on errors]
+    end
+
     Result(["Return work counts | SpaceChargeSolver updates cumulative diagnostics"])
 
     Algorithm -->|CartesianPIC3DConfig| Entry
     Algorithm -->|FFT2D5Config| Start25
     Algorithm -->|AxisymmetricRZConfig| RZContext
+    Algorithm -->|CoastingKvConfig| KVStart
+    KVDone --> Result
+    KVRestore --> Result
     RZGather --> Result
     RZClear --> Result
     Finish --> Result

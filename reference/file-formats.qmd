@@ -31,7 +31,7 @@ conventions](../user-guide/conventions/index.qmd#bunch-moments-emittance) define
 the position, momentum-spread, correlation, and emittance columns. Beams with
 `POLARIZATION` add the spin columns listed in
 [Spin Tracking](../physics/spin-tracking/index.qmd#sec-spin-pol-vector). The full
-statistics schema remains to be documented.
+statistics schema is listed in [Bunch statistics SDDS](#bunch-statistics-schema).
 
 Each completed format page will specify:
 
@@ -85,19 +85,19 @@ Scroll horizontally on narrow screens to read all columns.
 ::: {#output-inventory-table .table-responsive tabindex="0" role="region" aria-label="OPALX output inventory"}
 | Output and default filename | Availability | Controls, defaults and timing | Contents, units and format details |
 |---|---|---|---|
-| **Bunch statistics:** `<base>.stat` or `<base>_cN.stat` | Available | `OPTION, STATDUMPFREQ=N`<br>Default `10`; `0` disables. Enabled runs also write a final record if needed. | Particle counts, bunch moments, energy, emittances and rest-frame temperatures [K]. Column headers specify units.<br>[Statistics conventions](../user-guide/conventions/index.qmd#statistics-columns), [rest-frame temperatures](../user-guide/conventions/index.qmd#rest-frame-temperatures) and [spin columns](../physics/spin-tracking/index.qmd#sec-spin-pol-vector). Complete column reference pending. |
-| **Particle phase space:** `<base>.h5` or `<base>_cN.h5` | Available | `PSDUMPFREQ`, `ENABLEHDF5`; optional `EBDUMP` and `RANKDUMP`<br>Requested interval defaults to `10`; `0` disables. HDF5 is enabled by default. | Positions [m], momentum normalized by `mc`, IDs and step time [s]. Optional spin, rank and particle E/B samples.<br>[Output options](../user-guide/options.qmd#output-and-diagnostics) and [spin datasets](../physics/spin-tracking/index.qmd#sec-spin-pol-vector). Complete dataset/metadata reference pending. |
+| **Bunch statistics:** `<base>.stat` or `<base>_cN.stat` | Available | `OPTION, STATDUMPFREQ=N`<br>Default `10`; `0` disables. Enabled runs also write a final record if needed. | Particle counts, bunch moments, energy, emittances and rest-frame temperatures [K]. Column headers specify units.<br>[Statistics conventions](../user-guide/conventions/index.qmd#statistics-columns), [rest-frame temperatures](../user-guide/conventions/index.qmd#rest-frame-temperatures) and [spin columns](../physics/spin-tracking/index.qmd#sec-spin-pol-vector). [Column schema](#bunch-statistics-schema). |
+| **Particle phase space:** `<base>.h5` or `<base>_cN.h5` | Available | `PSDUMPFREQ`, `ENABLEHDF5`; optional `EBDUMP` and `RANKDUMP`<br>Requested interval defaults to `10`; `0` disables. HDF5 is enabled by default. | Positions [m], momentum normalized by `mc`, IDs and step time [s]. Optional spin, rank and particle E/B samples.<br>[Output options](../user-guide/options.qmd#output-and-diagnostics) and [spin datasets](../physics/spin-tracking/index.qmd#sec-spin-pol-vector). [Dataset and metadata schema](#particle-hdf5-schema). |
 | **Restart state:** `<base>_checkpoint.h5` | Available | `OPTION, CHECKPOINTFREQ=N`<br>Default `0` disables; positive `N` writes every `N` completed steps. | Versioned particle, tracker and RF state for continuation.<br>[Checkpoint and restart](#checkpoint-restart). |
 | **Monitor particles:** `<OUTFN>.h5` or `<OUTFN>.loss` | Available | Included `MONITOR`; `OUTFN`, `TYPE`, `ASCIIDUMP`, `ENABLEHDF5`<br>Event-driven. Default output stem is the element name; default collection is spatial and output is HDF5. | Sampled positions [m], normalized momentum, IDs and times [s]; optional spin.<br>[Monitor files and timestamps](../user-guide/elements.qmd#monitor-output-times). |
 | **External-field samples:** `data/<FILE_NAME>` for a relative name, or the supplied absolute path | Available | `DUMPEMFIELDS`<br>Explicit request; the configured space/time grid is written once before tracking. Existing files are overwritten. | Cartesian or cylindrical coordinates and time; B [T], E [MV/m].<br>[Field-output command and columns](../user-guide/diagnostics-output.qmd#dumpemfields-command). |
-| **Binning snapshots:** `DUMPBINSFILE` (`.json` appended when missing) | Available | `BINNING, DUMPBINSFILE=..., DUMPBINSFREQ=N`<br>Filename defaults to `NONE` (disabled); frequency defaults to `1` when enabled. | Step, time [s], merge stage, bin counts and widths in the selected binning variable.<br>[Binning](../user-guide/field-solver/index.qmd#binning). Complete JSON reference pending. |
+| **Binning snapshots:** `DUMPBINSFILE` (`.json` appended when missing) | Available | `BINNING, DUMPBINSFILE=..., DUMPBINSFREQ=N`<br>Filename defaults to `NONE` (disabled); frequency defaults to `1` when enabled. | Step, time [s], merge stage, bin counts and widths in the selected binning variable.<br>[Binning](../user-guide/field-solver/index.qmd#binning). [JSON schema](#binning-json-schema). |
 | **Dirichlet-plane potential:** `data/dirichletplanedumps/phi_dirichlet_legacy_step-NNNNNNNN.dat` | Available for unbinned explicit-image mode; single-rank output only | `EMISSIONSOURCE.ZEROFACEPLANEDUMP=N`<br>Default `0` disables; positive `N` samples every `N` steps while the plane is active. | Grid indices, plane x/y [m] and potential [V]; header includes time [s] and plane position [m].<br>[Explicit image-charge diagnostics](../user-guide/field-solver/index.qmd#explicit-image-charges). |
 | **Spectral tunes:** `<base>-tunes.csv`, `<base>-tune-<row>-samples.csv`, `<base>-tune-<row>-spectrum.csv` | Available | `RUN, SPECTRALTUNES=TRUE`<br>Disabled by default; one analysis per `TUNEINITIAL` row. | Tune summary, sampled transverse signals and spectra. Units are identified by the column names.<br>[Spectral tune files](#spectral-tune-files). |
 | **Closed-orbit result:** exact `OUTPUT` filename | Available | `COF, OUTPUT=...`<br>No file by default; one JSON object after successful convergence when requested. | Converged section coordinates, return matrix, tunes and convergence metadata.<br>[COF result JSON](#cof-result-json). |
 | **Matched covariance:** exact `OUTPUT` filename | Available for transverse MATCH | `MATCH, OUTPUT=...`<br>No file by default; one result after successful convergence. | Source orbit, covariance, emittances and numerical diagnostics; optional coasting KV map/current.<br>[MATCH JSON](#match-result-json). |
-| **Reference trajectory:** `data/<base>_DesignPath.dat` | Available; rank zero outside optimization | Automatic design-reference threading output<br>During the OrbitThreader pass, with a sampling stride derived from the reference timestep and 10 ps. | Reference path, position, momentum, fields, energy and time.<br>[OrbitThreader](../physics/overview/index.qmd#sec.opalt.sec.orbitthreader). Complete output schema pending. |
-| **Element support map:** `data/<base>_ElementPositions.sdds` | Available | Automatic design-reference support-map export<br>After threading. | Element names, types and occupied reference-path intervals.<br>[OrbitThreader](../physics/overview/index.qmd#sec.opalt.sec.orbitthreader). SDDS column reference pending. |
-| **Lattice geometry:** `data/<base>_ElementPositions.txt`, `data/<base>_ElementPositions.py`, `data/<base>_3D.opal` | Available; rank zero outside optimization | Automatic lattice preparation<br>Before particle tracking; no `ENABLEVTK` gate on these files. | Element placement data, a geometry helper and a spatially placed input representation.<br>[Geometry exports](#geometry-exports). Detailed export schemas pending. |
+| **Reference trajectory:** `data/<base>_DesignPath.dat` | Available; rank zero outside optimization | Automatic design-reference threading output<br>During the OrbitThreader pass, with a sampling stride derived from the reference timestep and 10 ps. | Reference path, position, momentum, fields, energy and time.<br>[OrbitThreader](../physics/overview/index.qmd#sec.opalt.sec.orbitthreader). [Design-path columns](#design-path-schema). |
+| **Element support map:** `data/<base>_ElementPositions.sdds` | Available | Automatic design-reference support-map export<br>After threading. | Element names, types and occupied reference-path intervals.<br>[OrbitThreader](../physics/overview/index.qmd#sec.opalt.sec.orbitthreader). [Support-map columns](#element-support-schema). |
+| **Lattice geometry:** `data/<base>_ElementPositions.txt`, `data/<base>_ElementPositions.py`, `data/<base>_3D.opal` | Available; rank zero outside optimization | Automatic lattice preparation<br>Before particle tracking; no `ENABLEVTK` gate on these files. | Element placement data, a geometry helper and a spatially placed input representation.<br>[Geometry exports](#geometry-exports). [Export formats](#placed-geometry-schema). |
 | **Geometry visualizations:** `<base>_ElementPositions.vtk`, `<base>_ElementPositions.html`, `<base>_ElementPositions.gpl` | Post-processing output | Run the generated `_ElementPositions.py` with its export options<br>Created on request by the helper. | Visualization and plotting exports from the generated geometry helper.<br>[Geometry exports](#geometry-exports). |
 | **Autophasing trace:** `data/<element-name>_AP.dat` | Available; rank-zero output | A non-vetoed automatic RF phase search<br>Per search, outside optimization; vetoed and DC cases produce no trace. | Cavity-local z [m] and kinetic energy [MeV].<br>[Autophasing outputs](../user-guide/appendix/autophase/index.qmd#outputs-and-persistence). |
 | **Timings:** `timing.dat` | Available | Runtime information level (`--info`)<br>At normal termination; standalone COF-only inputs omit it. Information level zero suppresses its content. | Runtime, OrbitThreader and solver timing measurements; optional tracking/field detail depends on the executable.<br>[OrbitThreader diagnostics](../user-guide/options.qmd#orbitthreader-performance-diagnostics), [tracking and solver diagnostics](../user-guide/options.qmd#d2d5-09). |
@@ -170,6 +170,297 @@ This creates `case_ElementPositions.gpl`. The normal defaults to `{0,1,0}`;
 `--normal nx ny nz` selects another plane. The source geometry coordinates
 are laboratory Cartesian metres. These exports do not require `ENABLEVTK=TRUE`.
 
+
+## Bunch statistics SDDS {#bunch-statistics-schema}
+
+`StatWriter` writes ASCII SDDS with named typed columns and `no_row_counts=1`.
+The file parameters are `processors` (long), `revision` (string) and `species`
+(string). Parse the header rather than assigning columns by a frozen index:
+optional polarization and element-loss columns change the layout. Only rank zero
+writes the globally reduced statistics for a container. Single-container names
+use `<base>.stat`; multiple containers use `<base>_cN.stat`.
+
+The following are the standard and spin-conditional columns, in writer order.
+The unit column records the literal SDDS header, including legacy labels;
+physical qualifications follow the table.
+
+::: {.table-responsive tabindex="0" role="region" aria-label="Bunch statistics column schema"}
+| Column | SDDS type | Header unit | Header meaning |
+|---|---|---|---|
+| `t` | `double` | `ns` | Time |
+| `s` | `double` | `m` | Path length |
+| `numParticles` | `long` | `1` | Number of Macro Particles |
+| `charge` | `double` | `1` | Bunch Charge |
+| `energy` | `double` | `MeV` | Mean Bunch Energy |
+| `rms_x` | `double` | `m` | RMS Beamsize in x |
+| `rms_y` | `double` | `m` | RMS Beamsize in y |
+| `rms_s` | `double` | `m` | RMS Beamsize in s |
+| `rms_px` | `double` | `1` | RMS Normalized Momenta in x |
+| `rms_py` | `double` | `1` | RMS Normalized Momenta in y |
+| `rms_ps` | `double` | `1` | RMS Normalized Momenta in s |
+| `emit_x` | `double` | `m` | Normalized Emittance x |
+| `emit_y` | `double` | `m` | Normalized Emittance y |
+| `emit_s` | `double` | `m` | Normalized Emittance s |
+| `mean_x` | `double` | `m` | Mean Beam Position in x |
+| `mean_y` | `double` | `m` | Mean Beam Position in y |
+| `mean_s` | `double` | `m` | Mean Beam Position in s |
+| `ref_x` | `double` | `m` | x coordinate of reference particle in lab cs |
+| `ref_y` | `double` | `m` | y coordinate of reference particle in lab cs |
+| `ref_z` | `double` | `m` | z coordinate of reference particle in lab cs |
+| `ref_px` | `double` | `1` | x momentum of reference particle in lab cs |
+| `ref_py` | `double` | `1` | y momentum of reference particle in lab cs |
+| `ref_pz` | `double` | `1` | z momentum of reference particle in lab cs |
+| `max_x` | `double` | `m` | Max Beamsize in x |
+| `max_y` | `double` | `m` | Max Beamsize in y |
+| `max_s` | `double` | `m` | Max Beamsize in s |
+| `xpx` | `double` | `1` | Correlation xpx |
+| `ypy` | `double` | `1` | Correlation ypy |
+| `zpz` | `double` | `1` | Correlation zpz |
+| `Dx` | `double` | `m` | Dispersion in x |
+| `DDx` | `double` | `1` | Derivative of dispersion in x |
+| `Dy` | `double` | `m` | Dispersion in y |
+| `DDy` | `double` | `1` | Derivative of dispersion in y |
+| `Bx_ref` | `double` | `T` | Bx-Field component of ref particle |
+| `By_ref` | `double` | `T` | By-Field component of ref particle |
+| `Bz_ref` | `double` | `T` | Bz-Field component of ref particle |
+| `Ex_ref` | `double` | `MV/m` | Ex-Field component of ref particle |
+| `Ey_ref` | `double` | `MV/m` | Ey-Field component of ref particle |
+| `Ez_ref` | `double` | `MV/m` | Ez-Field component of ref particle |
+| `dE` | `double` | `MeV` | energy spread of the beam |
+| `dt` | `double` | `ns` | time step size |
+| `partsOutside` | `double` | `1` | outside n*sigma of the beam |
+| `DebyeLength` | `double` | `m` | Debye length in the boosted frame |
+| `plasmaParameter` | `double` | `1` | Plasma parameter that gives no. of particles in a Debye sphere |
+| `temperature_x` | `double` | `K` | Rest-frame temperature in x |
+| `temperature_y` | `double` | `K` | Rest-frame temperature in y |
+| `temperature_s` | `double` | `K` | Rest-frame temperature in s |
+| `rmsDensity` | `double` | `1` | RMS number density of the beam |
+| `nBins` | `int` | `1` | Number of field solver bins, potentially after adaptive binning. |
+| `mean_polx` | `double` | `1` | Mean polarization x |
+| `mean_poly` | `double` | `1` | Mean polarization y |
+| `mean_polz` | `double` | `1` | Mean polarization z |
+| `mean_pol_mag` | `double` | `1` | Magnitude of mean polarization vector |
+| `rms_polx` | `double` | `1` | RMS polarization x |
+| `rms_poly` | `double` | `1` | RMS polarization y |
+| `rms_polz` | `double` | `1` | RMS polarization z |
+:::
+
+The seven `mean_pol*`/`rms_pol*` columns are present only with spin storage.
+`mean_pol_mag` is the mean particle polarization magnitude, distinct from the
+magnitude of the mean vector. Each configured loss element can append a `long`
+count column named after that element. Legacy cyclotron-mode paths additionally
+register `R0_x/y/s`, `P0_x/y/s`, `halo_x/y/z` and `azimuth`; these are not a
+promise that all historical OPAL-CYCL inputs run in OPALX.
+
+Important interpretation details:
+
+- `charge` contains signed total macroparticle charge in **C**, despite its legacy
+  header unit `1`. `t` and `dt` are **ns**; `energy` and `dE` are mean kinetic
+  energy and its standard deviation in MeV.
+- `rms_*`, `mean_*`, `max_*` and particle moments use the container's current
+  tracking axes; `s` denotes its longitudinal coordinate, not an additional
+  laboratory Cartesian axis. `max_*` are coordinate maxima from the moments,
+  not symmetric RMS widths. `ref_x/y/z` are the stored reference coordinates.
+- `emit_*` are normalized RMS emittances in m·rad, with the header spelling `m`.
+  `xpx/ypy/zpz` are the moment correlation coefficients. The historically named
+  `Dx/DDx/Dy/DDy` currently store covariance entries `(0,5)/(1,5)/(2,5)/(3,5)`;
+  do not reinterpret them as conventional dispersion derivatives without the
+  corresponding momentum normalization.
+- `partsOutside` is a count, not a fraction. `DebyeLength` and `plasmaParameter`
+  are currently zero placeholders. `rmsDensity` is the number-density diagnostic;
+  its header `1` does not specify a physical density unit. `nBins` is the
+  configured solver's reported bin count.
+- `temperature_*` are the rest-frame diagnostics defined in
+  [statistics conventions](../user-guide/conventions/index.qmd#rest-frame-temperatures).
+  Reference field samples (`B*_ref`, `E*_ref`) are external-field diagnostics;
+  they are not the gathered per-particle self-fields.
+
+A minimal reader for this writer's uncounted ASCII files is:
+
+```python
+import io
+import re
+import pandas as pd
+
+text = open("case.stat").read()
+header, data = text.split("&data", 1)
+descriptor, data = data.split("&end", 1)
+assert re.search(r"no_row_counts\s*=\s*1", descriptor)
+columns = re.findall(r'&column\s+name\s*=\s*"?([^,"\s]+)', header)
+parameters = len(re.findall(r"&parameter\b", header))
+rows = [line for line in data.splitlines()
+        if line.strip() and not line.lstrip().startswith("!")]
+frame = pd.read_csv(io.StringIO("\n".join(rows[parameters:])),
+                    sep=r"\s+", names=columns)
+```
+
+Use an SDDS library for arbitrary SDDS files; this example is restricted to the
+current writer's ASCII/no-row-count layout. Writers are part of OPALX: select
+`STATDUMPFREQ` to create statistics rather than synthesizing a restart from them.
+
+## Particle HDF5 diagnostics {#particle-hdf5-schema}
+
+`H5PartWrapperForPT` writes H5hut particle steps, conventionally groups named
+`Step#0`, `Step#1`, and so on. File-step index `Step` and `GlobalTrackStep` are
+different counters. No group is written for an empty global container. Every
+rank contributes its local rows collectively; row order may change after
+migration. Match records by `id`, not by row number across steps. Particle
+counts are determined from dataset extents, not from a presumed `NumPart`
+attribute. This diagnostic format is separate from the
+[versioned restart checkpoint](#checkpoint-restart).
+
+::: {.table-responsive tabindex="0" role="region" aria-label="Particle HDF5 dataset schema"}
+| Dataset | Storage | Units / meaning | Presence |
+|---|---|---|---|
+| `x`, `y`, `z` | Float64 | Particle positions [m] in stored tracking axes | Always |
+| `px`, `py`, `pz` | Float64 | Mechanical momentum components $p/(mc)$ | Always |
+| `q` | Float64 | Signed macroparticle charge [C]; repeated shared value or per-particle values according to `QM_MODE` | Always |
+| `id` | Int64 | Persistent particle identifier | Always |
+| `bin` | Int32 | Particle bin index | Always |
+| `sp` | Int32 | Container species identifier | Always |
+| `rank` | Int32 | Writing MPI rank | `RANKDUMP=TRUE` |
+| `polx`, `poly`, `polz` | Float64 | Dimensionless polarization vector | Container has spin storage |
+| `Ex`, `Ey`, `Ez` | Float64 | Stored particle electric-field samples [V/m] | `EBDUMP=TRUE` |
+| `Bx`, `By`, `Bz` | Float64 | Stored particle magnetic-field samples [T] | `EBDUMP=TRUE` |
+:::
+
+The particle writer serializes the current container arrays; it does not perform
+a fresh lab-frame transform or recompute E/B for the dump. In particular, a KV
+sample contains force-equivalent fields, and a stored field sample is not an
+independent high-accuracy field solution at that record's coordinates/time.
+
+::: {.table-responsive tabindex="0" role="region" aria-label="Particle HDF5 step metadata"}
+| Step attribute | Type / length | Meaning |
+|---|---|---|
+| `OPAL_flavour` | string | Legacy writer label `opal-t` |
+| `SPOS` | Float64 / 1 | Reference path position [m] |
+| `RefPartR`, `centroid`, `RMSX`, `minX`, `maxX` | Float64 / 3 | Stored reference position, centroid, RMS size and bounds [m] |
+| `RefPartP`, `MEANP`, `RMSP`, `minP`, `maxP` | Float64 / 3 | Stored reference/moment momentum values in $p/(mc)$ |
+| `TaitBryantAngles` | Float64 / 3 | Legacy orientation slot [rad]; see limitation below |
+| `#varepsilon`, `#varepsilon-geom` | Float64 / 3 | Normalized and geometric RMS emittances [m·rad] |
+| `Step`, `GlobalTrackStep` | Int64 / 1 | File-step and global tracking counters |
+| `TIME` | Float64 / 1 | Time [s], unlike the `.stat` clock in ns |
+| `ENERGY`, `dE` | Float64 / 1 | Mean kinetic energy and RMS spread [MeV] |
+| `MASS`, `CHARGE` | Float64 / 1 | Container totals from `getTotalMass()` [GeV] and `getTotalCharge()` [C], not the mass/charge of one physical particle |
+| `B-ref`, `E-ref` | Float64 / 3 | External reference-field samples [T], [MV/m] |
+| `#sigma` | Float64 / 1 | Legacy envelope diagnostic; not a covariance array |
+| `NumBunch`, `SteptoLastInj` | Int64 / 1 | Compatibility slots, currently 1 and 0 |
+:::
+
+The current `writeStepHeader()` does not populate its temporary
+`TaitBryantAngles` vector from the container transformation. Do not treat this
+legacy slot as a validated lab-frame reconstruction map. Use the known tracking
+frame/placement when interpreting coordinates; use the dedicated checkpoint
+format for supported restart state.
+
+File attributes include the `OPAL_version` string, `dump frequency` (Int64),
+`dPhiGlobal` (Float64, rad), and unit-label strings. Unit-label keys use suffix
+`Unit`, for example `xUnit`, `pxUnit`, `TIMEUnit`, `ENERGYUnit`, `MASSUnit`,
+`CHARGEUnit`, `E-refUnit` and `B-refUnit`. Some legacy labels (`ptypeUnit`,
+`poriginUnit`, `NumPartUnit`, `#gammaUnit`, `rhoUnit`, `LocalTrackStepUnit`)
+do not guarantee matching emitted datasets/step attributes. `rho` output is
+currently inactive in this particle writer. Inspect actual keys before reading
+optional data; do not assume an undocumented stable schema version for this
+phase-space format.
+
+```python
+import h5py
+
+with h5py.File("case.h5", "r") as output:
+    steps = sorted((name for name in output if name.startswith("Step#")),
+                   key=lambda name: int(name.split("#", 1)[1]))
+    step = output[steps[-1]]
+    ids = step["id"][:]
+    x_m = step["x"][:]
+    time_s = step.attrs["TIME"]
+```
+
+The example reads a nonempty diagnostic file. Use `PSDUMPFREQ`, `ENABLEHDF5`
+and the optional dump controls to produce it. The companion output writers
+and [spin conventions](../physics/spin-tracking/index.qmd#sec-spin-pol-vector)
+define the diagnostics; they do not establish a restart compatibility contract.
+
+## Binning snapshots and geometry exports {#auxiliary-output-schemas}
+
+### Binning JSON {#binning-json-schema}
+
+`DUMPBINSFILE` writes one top-level JSON array of snapshots. Rank zero owns the
+writer; global source-bin counts are supplied by the binning calculation. Each
+completed entry closes and flushes the array, so it is readable between writes.
+Opening a new writer truncates its destination; this is not the protected,
+versioned COF/MATCH result format.
+
+| Key | JSON value | Meaning |
+|---|---|---|
+| `step` | integer | Global step associated with the snapshot |
+| `time` | number | Tracking time [s] |
+| `preMerge` | Boolean | `true`: initial fine histogram; `false`: adaptively merged result |
+| `xMin` | number | Lower edge in the selected binning coordinate |
+| `binCounts` | integer array | Population per bin, in increasing coordinate order |
+| `binWidths` | number array | Bin widths; same length/order as `binCounts` |
+
+There is no explicit bin-edge array: accumulate `binWidths` starting at `xMin`.
+The coordinate comes from the `BINNING` definition, not JSON units metadata.
+Current supported solves use dimensionless `VELOCITYZ` or `GAMMAZ`, as defined
+in the [binning reference](../user-guide/field-solver/index.qmd#binning).
+`PZ` and `POSITIONZ` are registered parser names but rejected by the current
+space-charge configuration; there is no `ASINH_PZ` input mode. Fixed binning can have only a
+pre-merge entry; adaptive binning can emit pre/post snapshots for one step.
+A file containing only the opening `[` before its first snapshot is not yet a
+completed JSON document.
+
+### Design-reference path {#design-path-schema}
+
+`data/<base>_DesignPath.dat` is rank-zero text written by design-reference
+OrbitThreader, not by production particle tracking. A `#` header names fifteen
+numeric columns; a trailing comma-separated list names field contributors.
+Parse the first fifteen whitespace-separated numeric values before treating
+the remainder as text.
+
+| Columns | Units | Meaning |
+|---|---|---|
+| 1 `s` | m | Accumulated reference-path length |
+| 2–4 `Rx`, `Ry`, `Rz` | m | Laboratory reference midpoint position |
+| 5–7 `Px`, `Py`, `Pz` | $p/(mc)$ | Reference midpoint mechanical momentum |
+| 8–10 `Efx`, `Efy`, `Efz` | V/m | External electric-field samples |
+| 11–13 `Bfx`, `Bfy`, `Bfz` | T | External magnetic-field samples |
+| 14 `Ekin` | MeV | Kinetic-energy diagnostic evaluated from the threader's current reference momentum |
+| 15 `t` | ns | Midpoint time |
+
+The energy diagnostic is computed before the accepted step endpoint is installed;
+do not assume every column is an independently synchronized endpoint state.
+Sampling is strided by the reference-step logging policy. Secondary-species
+threading and optimizer runs do not produce this design log. Consumers such as
+FFT2D5 must still check path coverage; a path export is not proof of closed-orbit
+convergence.
+
+### Element-support SDDS {#element-support-schema}
+
+`data/<base>_ElementPositions.sdds` has `s` (double, m), followed by float
+columns `dipole`, `quadrupole`, `sextupole`, `octupole`, `decapole`, `multipole`,
+`solenoid`, `rfcavity`, `monitor`, `other`, and a string `element_names`.
+Rows describe path-interval boundaries and contributors, not a list of particle
+positions. Values are plotting flags with type-dependent multipliers
+(`dipole`: 0.33333, `quadrupole`: 1, `sextupole`: 0.5, `octupole`: 0.25,
+others: 1), including signs/combined contributions where applicable. They are
+not physical field strengths. Read the SDDS names/types instead of interpreting
+all nonzero flags as identical magnets.
+
+### Placed geometry text and helper {#placed-geometry-schema}
+
+`data/<base>_ElementPositions.txt` stores a quoted row label plus three numeric
+coordinates in the order **z, x, y**, in metres. Labels include `BEGIN`, `MID`,
+`END`, `ENTRY EDGE` and `EXIT EDGE` plus the element name. Curved elements can
+have multiple sampled body rows. The coordinates distinguish nominal entry/exit
+edges from body samples transformed through the element's placement. Records
+are written in field-start order; append mode may retain earlier exports.
+
+The generated `_ElementPositions.py` is a Python geometry helper, not a tabular
+measurement file. Its VTK/HTML/gnuplot exports are derived visualizations.
+`_3D.opal` is a serialized spatial input representation, not a numeric trajectory
+schema. See the [geometry export workflow](#geometry-exports) for invoking the
+helper. No common schema version or restart guarantee is implied by these
+auxiliary formats.
 
 ## Spectral tune files {#spectral-tune-files}
 
