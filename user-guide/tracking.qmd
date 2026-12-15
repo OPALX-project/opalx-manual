@@ -153,9 +153,13 @@ behavior compared with earlier releases. COF/MATCH and spectral-ray integrators 
 RK4 advances bunch positions and normalized momenta $\mathbf u=\mathbf p/(mc)$,
 and the reference particle's external-field transport, with stage fractions
 $0,1/2,1/2,1$ and weights $1/6,1/3,1/3,1/6$. External fields are sampled at each
-stage. The candidate search includes cavities and hard-edge multipoles whose
-longitudinal field region overlaps the bunch bounds at that stage in the local
-element frame. The element field model checks individual particle positions.
+stage. OPALX selects field elements by the spatial overlap of the bunch bounds
+at that stage with each element's field region. The bounds include particles
+on all MPI ranks and are projected into the element's field frame, including
+its placement and misalignment. The field kernels then apply each element's
+support test to individual stage positions. Constant electric-field cavities
+include the entrance plane and exclude the exit plane in their local
+longitudinal interval; centred elements use their own local field extents.
 OPALX gathers the self-field after emission at the start of an eligible step
 and holds it through all four stages. This approximation is first order in time,
 even when the smooth external-field transport is fourth order.

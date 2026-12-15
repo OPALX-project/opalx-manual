@@ -975,9 +975,21 @@ claim about every Poisson backend.
 
 RK4 inserts newborns at their physical birth positions before
 the start-of-step self-field update and pushes each over its remaining duration.
-The self-field is held through the four stages; external fields use the common
-stage times. This preserves the shortened emission push without claiming
-fourth-order collective accuracy or fourth-order accuracy for fractional steps.
+The self-field is held through the four stages. For a particle with remaining
+step duration $\Delta t_p$, external fields are sampled at
+
+$$
+t_{p,i}=t_n+\Delta t-(1-c_i)\Delta t_p,
+\qquad c_i\in\{0,\tfrac12,\tfrac12,1\}.
+$$
+
+All times are in seconds. Full-duration particles recover the common RK4
+clocks; a newborn starts at its birth time and ends at the global step
+endpoint. An endpoint birth receives no push. This timing preserves the
+shortened emission push without claiming fourth-order collective accuracy or
+fourth-order accuracy for fractional steps. RK4 with `TYPE=P3M` requires a fully
+populated bunch: the short-range pair force does not apply fractional source
+charge during emission. See the [tracking restrictions](../../user-guide/tracking.qmd#collective-rk4).
 
 ## Numerical accuracy and convergence {#numerical-accuracy-convergence}
 

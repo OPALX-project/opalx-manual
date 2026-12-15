@@ -23,7 +23,7 @@ implementation. The linked A3 PDFs are September 2026 snapshots.
 |---|---|---|
 | Setup | Convert parser objects into a validated configuration and construct one run-lifetime solver. | `TrackRun`, `buildSpaceChargeConfig()`, `makeSpaceChargeSolver()` |
 | Tracker boundary | Build per-step activity and frame state, then call the stable solver interface. | `ParallelTracker`, `SpaceChargeSolveContext`, `SpaceChargeSolver` |
-| Algorithm | Execute the selected three-dimensional or 2.5D space-charge method. | `CartesianPIC3DAlgorithm`, `FFT2D5Algorithm` |
+| Algorithm | Execute the configured Cartesian, slice, axisymmetric or coasting-KV model. | `CartesianPIC3DAlgorithm`, `FFT2D5Algorithm`, `AxisymmetricRZAlgorithm`, `CoastingKvAlgorithm` |
 | Poisson backend | Adapt OPALX field storage to the selected IPPL Poisson implementation. | `PoissonSolver` and its open, periodic, P3M, and null adapters |
 | Particle data | Own particle containers, Cartesian-domain state, and shared bunch state. | `PartBunch`, `ParticleContainer`, `BunchStateHandler` |
 :::
@@ -38,7 +38,9 @@ redistributions.
 helpers, and one Poisson adapter. It may also own bin traversal and P3M
 short-range interaction objects. `FFT2D5Algorithm` uses all tracking-active
 containers and lazily creates its reference path, staging fields, and transverse
-slice solvers.
+slice solvers. `AxisymmetricRZAlgorithm` owns an annular solve and field-reuse
+state for one container; its [ownership and MPI flow](#axisymmetric-solver-architecture)
+are described below.
 
 ::: {.callout-note title="FFT2D5 implementation scope"}
 The current FFT2D5 implementation uses the merged workspace-based rewrite.
@@ -231,6 +233,19 @@ classDiagram
         class SlicePoisson:::fft
     }
 
+    namespace AxisymmetricRZ {
+        class AxisymmetricRZAlgorithm:::pic {
+            borrowedParticleContainer
+            ownedFieldBuffers
+            optionalReuseAnchor
+            solve(context)
+        }
+        class AnnularPoissonSolver:::pic {
+            cachedGreenCoefficients
+            solveTargetSlab()
+        }
+    }
+
     %% Setup and runtime
     TrackRun ..> ConfigBuilder : setup reads parser objects
     ConfigBuilder ..> SpaceChargeConfig : builds and validates
@@ -250,6 +265,9 @@ classDiagram
     %% Algorithm inheritance
     SpaceChargeAlgorithm <|-- CartesianPIC3DAlgorithm
     SpaceChargeAlgorithm <|-- FFT2D5Algorithm
+    SpaceChargeAlgorithm <|-- AxisymmetricRZAlgorithm
+    AxisymmetricRZAlgorithm *-- AnnularPoissonSolver
+    AxisymmetricRZAlgorithm --> ParticleContainer : borrows one, retains ownership
 
     %% CartesianPIC3D ownership and field access
     CartesianPIC3DAlgorithm --> ParticleContainer : borrows primary
@@ -306,6 +324,43 @@ and executes either a whole-bunch or binned solve before restoring tracker
 coordinates. The FFT2D5 path operates on the active containers, solves its
 transverse slices, applies the selected longitudinal model, and then restores
 tracker coordinates. Both return work counts to the stable solver interface.
+
+### Axisymmetric ownership and solve flow {#axisymmetric-solver-architecture}
+
+`makeSpaceChargeSolver()` constructs one `AxisymmetricRZAlgorithm` from
+`AxisymmetricRZConfig` and rejects multiple particle containers. The algorithm
+borrows that container and owns `AnnularPoissonSolver`, the mesh/field buffers
+and an optional field-reuse anchor. The fixed cylindrical axis belongs to the
+beamline frame, not to a curved reference path. `TrackRun` therefore rejects
+`RING` use. Unlike FFT2D5 slab migration, the algorithm retains the tracker's
+particle ownership.
+
+On an active call, source bounds and the axial boost use global reductions.
+During emission, source weights are the particle duration divided by the full
+step duration, clamped to $[0,1]$; signed charge is deposited while absolute
+weighted charge sets the boost. Invalid particles and zero-weight births do
+not set the source bounds or charge. Zero-weight births remain field targets;
+invalid targets receive zero fields. If the total absolute weighted charge
+vanishes, fields are cleared and the Poisson solve is skipped.
+
+For a fresh solve, every rank deposits its local sources into a complete
+annular charge grid, then an all-reduction forms the global source. IPPL
+partitions target rows into longitudinal slabs; each rank solves its slab and
+the field grid is assembled for local-particle interpolation. There must be at
+least one longitudinal cell per MPI rank. Geometry-dependent Green
+coefficients are cached separately from the solved fields. A fresh solve
+reports one backend solve through `SpaceChargeSolveResult`.
+
+With field reuse enabled, a valid post-emission anchor permits affine
+rescaling of the cached potential and gathering at current positions. The
+algorithm checks size/boost factors, normalized charge profile, population,
+charge, support and step/time limits. Emission, active cathode images or failed
+reuse criteria require a fresh solve. A reuse hit reports zero backend solves;
+it still gathers fields. The final Kokkos gather must complete before direct
+host access to the field arrays. See [reuse controls](../user-guide/field-solver/index.qmd#axisymmetric-reuse)
+and the [physical assumptions](../physics/field-solver/index.qmd#physics-axisymmetric).
+
+
 
 ### Binned traversal order {#binned-traversal-order}
 
@@ -490,10 +545,26 @@ flowchart TB
         Start25 --> Init25 --> Project25 --> Deposit25 --> Solve25 --> Finish25
     end
 
+    subgraph AxisymmetricRZFlow["AxisymmetricRZAlgorithm: one container"]
+        RZContext[One active container and solve context] --> RZMoments[Global weighted bounds, charge and boost]
+        RZMoments --> RZCharge{Nonzero weighted source?}
+        RZCharge -->|No| RZClear[Clear fields and skip solve]
+        RZCharge -->|Yes| RZReuse{Eligible cached-field reuse?}
+        RZReuse -->|Yes| RZScale[Rescale cached potential]
+        RZReuse -->|No| RZDeposit[Deposit annular charge and all-reduce source grid]
+        RZDeposit --> RZSolve[AnnularPoissonSolver computes local target slab]
+        RZSolve --> RZAssemble[Assemble lab-field grid]
+        RZAssemble --> RZGather[Gather at local particle positions]
+        RZScale --> RZGather
+    end
+
     Result(["Return work counts | SpaceChargeSolver updates cumulative diagnostics"])
 
     Algorithm -->|CartesianPIC3DConfig| Entry
     Algorithm -->|FFT2D5Config| Start25
+    Algorithm -->|AxisymmetricRZConfig| RZContext
+    RZGather --> Result
+    RZClear --> Result
     Finish --> Result
     Finish25 --> Result
 
