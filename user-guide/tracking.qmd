@@ -153,18 +153,28 @@ behavior compared with earlier releases. COF/MATCH and spectral-ray integrators 
 RK4 advances bunch positions and normalized momenta $\mathbf u=\mathbf p/(mc)$,
 and the reference particle's external-field transport, with stage fractions
 $0,1/2,1/2,1$ and weights $1/6,1/3,1/3,1/6$. External fields are sampled at each
-stage. One eligible self-field update is gathered after emission at step start
-and held through all four stages. The frozen collective field is first order
-in time; fourth-order smooth external-field transport does not establish
-fourth-order accuracy for the complete collective calculation.
+stage. OPALX selects field elements by the spatial overlap of the bunch bounds
+at that stage with each element's field region. The bounds include particles
+on all MPI ranks and are projected into the element's field frame, including
+its placement and misalignment. The field kernels then apply each element's
+support test to individual stage positions. Constant electric-field cavities
+include the entrance plane and exclude the exit plane in their local
+longitudinal interval; centred elements use their own local field extents.
+OPALX gathers the self-field after emission at the start of an eligible step
+and holds it through all four stages. This approximation is first order in time,
+even when the smooth external-field transport is fourth order.
 
 Use a straight `LINE` with continuous fields and unpolarized beams. Rings,
 `SINGLEGAP` events, positive `EKINSTOP` and spin tracking are rejected. Omit
 `RUN.SCFIELDUPDATE`: explicitly setting it is rejected for this mover, since
-it selects the LF2 solve point. Newborn particles advance only over their
-remaining step duration; zero-duration births receive no push. Stage field
-times use the common global-step fractions, also for shortened particle pushes.
-Monitors are sampled at the first midpoint stage.
+it selects the LF2 solve point. A particle with remaining duration
+$\Delta t_p$ in a step starting at $t_n$ samples the external fields at
+$t_n+\Delta t-(1-c_i)\Delta t_p$, where $\Delta t$ is the full step duration
+and $c_i$ is the stage fraction. All times are in seconds. The first stage
+of a newborn is at its birth time. An endpoint birth receives no push.
+Monitors are sampled at the first midpoint stage. Collective RK4 with
+`FIELDSOLVER, TYPE=P3M` requires a fully populated bunch because the
+short-range pair forces use full source charge.
 
 For a defined straight `GunLine`, `Beam1` and field solver `GunSC`:
 

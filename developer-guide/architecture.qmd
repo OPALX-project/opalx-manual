@@ -88,6 +88,53 @@ The [solver architecture](space-charge-solver-architecture.qmd#d2d5-08) describe
 FFT scratch ownership; [performance diagnostics](../user-guide/options.qmd#d2d5-09)
 describes the corresponding timer scopes.
 
+## Collective RK4 tracking flow {#collective-rk4-architecture}
+
+`ParallelTracker` owns `collective_rk4::Stepper` and selects it for
+`TRACK.TIMEINTEGRATOR=RK4`; LF2 retains Boris. In `advanceCollectiveRK4()`, the
+tracker applies source-plane losses, records the emission state, inserts
+newborns at their physical birth positions, clears the field arrays and requests
+one eligible self-field update. It then calls `Stepper::advance()`.
+
+The stepper retains each active container's initial positions, momenta and
+already-gathered self-fields in reusable scratch. At every stage it restores
+the held self-field before adding the external contribution, so external fields
+are not accumulated from earlier stages. The stage callback computes globally
+reduced bunch bounds and selects elements by overlap with their local field
+regions, including placement and misalignment. The element kernels apply their
+own support tests in the prepared occurrence order on every rank. Particle
+ownership stays fixed during the four-stage push; a preceding solver update
+may have migrated particles.
+
+`FieldEvaluationTime` separates a common stage clock from the delay due to a
+newborn's remaining duration. Its `at(activeDuration)` gives
+$t_n+\Delta t-(1-c_i)\Delta t_p$ in seconds. RF phase rotation and time-model
+sampling use that physical clock; zero-duration newborns need no field sample
+or push. Only the first midpoint stage records monitors. Particle durations
+are reset to the bunch timestep after the accepted update. Reference transport
+uses `track_reference::advanceRK4InBeamline()` for the external fields; it does
+not acquire a collective reference force.
+
+```{mermaid}
+flowchart TD
+    RKStart[Source-plane loss and emission] --> RKSelf[One eligible self-field update]
+    RKSelf --> RKSave[Stepper saves initial state and gathered self-fields]
+    RKSave --> RKStage[Restore self-field and select spatial stage candidates]
+    RKStage --> RKClock[Sample external fields at particle-specific stage times]
+    RKClock --> RKPush[Accumulate RK4 slope and construct next state]
+    RKPush --> RKMore{More stages?}
+    RKMore -->|Yes| RKStage
+    RKMore -->|No| RKEnd[Accept endpoint and reset particle durations]
+```
+
+The four-stage method applies to external-field transport with a held
+collective field. It is not four fresh self-consistent Poisson solves and does
+not establish fourth-order collective accuracy. `RUN` rejects rings, discrete
+RF-gap events, spin and explicit `SCFIELDUPDATE` selection for this mover;
+P3M additionally rejects fractional-emission configurations. The
+[user-facing restrictions](../user-guide/tracking.qmd#collective-rk4) remain
+independent of the COF/MATCH ray-integrator selection.
+
 ## Linear transfer-map calculation
 
 Linear-map responsibilities are separated as follows:

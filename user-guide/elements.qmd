@@ -301,7 +301,7 @@ Gun: CONSTANTEFIELDCAVITY,
 
 : {tbl-colwidths="[18, 12, 14, 56]"}
 
-The field is applied for local $0<z\le L$ in the particle kernel. Use
+The bunch and reference apply the field over local $0\le z<L$. Use
 `RFCAVITY` or `TRAVELINGWAVE` when an oscillating mapped RF field is required.
 
 ## `CONSTANTFOCUSING` {#constant-focusing}
@@ -1070,9 +1070,12 @@ the cavity adds no field. `WIDTH` and `HEIGHT` define field support; the
 generic `APERTURE` independently controls particle-loss checks. Set it
 explicitly when aperture losses should use the same dimensions.
 
-The time models receive the physical time in **seconds**. Device particle
-fields and host reference fields use the same Boris midpoint time,
-$t+\Delta t/2$, for each accepted step. The cavity adds only local $E_z$;
+The time models receive the physical time in **seconds**. Boris uses the
+midpoint $t+\Delta t/2$. RK4 samples the models at the stage times of active
+particles inside the field region, including each newborn's shifted stage
+clock as defined in [collective RK4](tracking.qmd#collective-rk4). Full-duration
+particles use the common stage clock; a newborn's first stage is at its birth
+time and its final stage is at the global step endpoint. The cavity adds only local $E_z$;
 it has no fringe fields or transverse RF focusing. Its phase is not changed
 by automatic cavity phasing. For a stationary bunch, choose the RF harmonic
 from the measured reference return time and set each cavity's phase using
