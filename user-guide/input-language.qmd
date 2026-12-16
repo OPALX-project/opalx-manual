@@ -3,7 +3,7 @@ title: "Input Language and Execution"
 description: "Understand statement forms and documented objects in an OPALX input file."
 audience: user
 status: current
-last-reviewed: "2026-07-23"
+last-reviewed: "2026-12-16"
 toc-depth: 3
 ---
 
@@ -16,6 +16,9 @@ the maintained guide for each interface. Attribute-level details belong on the
 linked pages and in the [Command Reference](../reference/commands.qmd).
 
 The catalog was checked against the current parser and registration tables.
+Before tracking, use `opalx --parse-only case.in` to check input syntax without
+executing simulation commands. Both active and inactive control-flow bodies
+are checked; see [validation scope and limits](options.qmd#parse-only-validation).
 
 ## A simulation at a glance {#simulation-at-a-glance}
 

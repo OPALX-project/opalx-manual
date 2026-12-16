@@ -3,7 +3,7 @@ title: "Elements"
 description: "Configure current OPALX elements or consult the retained legacy OPAL element interfaces."
 audience: user
 status: current
-last-reviewed: "2026-10-23"
+last-reviewed: "2026-12-16"
 body-classes: "opalx-sidebar-page-toc"
 ---
 
@@ -205,6 +205,7 @@ contribute charge to this interaction. The mirror is not an additional `BEAM`.
 
 Use one `BEAMBEAM` in a single-pass `LINE`, with an `OPEN` field solver.
 Multiple interaction occurrences and `RING`/`TURNS` tracking are rejected.
+Use `TIMEINTEGRATOR="LF2"`; collective `RK4` rejects `BEAMBEAM` interactions.
 The frozen/rigid-source approximation is intentional; this is not a general
 self-consistent simulation of two independently evolving bunches.
 :::
@@ -248,7 +249,8 @@ indices 0, 1, and 2. Define separate witness `BEAM` objects with
 `PARTICLE=ELECTRON` and `PARTICLE=POSITRON` respectively, each using a distinct
 distribution object. Set
 `ORBITTHREADER=FALSE` on passive witness beams to reuse the primary reference-orbit
-map; their physical momenta and trajectories are still independent.
+map; their physical momenta and trajectories are still independent. The
+[beam control](beam.qmd#parameters) defaults to `TRUE`; container 0 must retain it.
 
 Use [`EMITTEDFROMFILE`](beam-distributions.qmd#emittedfromfile) for individual
 birth times. Positions are in metres, momenta in $p/(m_e c)$, and birth times in
@@ -278,7 +280,9 @@ witness trajectories against the numerical longitudinal region.
 
 `BB-DIAG` messages identify `Inactive`, `Active`, and `Completed` and report
 source, copy, and witness status. Per-container outputs follow the normal
-[diagnostic conventions](diagnostics-output.qmd). See
+[diagnostic conventions](diagnostics-output.qmd). The one-rank producer also
+writes [mesh snapshots](../reference/file-formats.qmd#beambeam-mesh-snapshots)
+around the copied-field entry transition. See
 [Beam-Beam physics](../physics/beam-beam/index.qmd) for equations, the precise
 activation rule, model limitations, and CAIN validation.
 

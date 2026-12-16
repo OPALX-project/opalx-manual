@@ -3,7 +3,7 @@ title: "Tracking"
 description: "Configure TRACK, static-ring COF and transverse MATCH in OPALX, or retained legacy OPAL tracking."
 audience: user
 status: current
-last-reviewed: "2026-11-26"
+last-reviewed: "2026-12-16"
 ---
 
 {{< include ../includes/user-guide-audit.qmd >}}
@@ -167,7 +167,9 @@ and holds it through all four stages. This approximation is first order in time,
 even when the smooth external-field transport is fourth order.
 
 Use a straight `LINE` with continuous fields and unpolarized beams. Rings,
-`SINGLEGAP` events, positive `EKINSTOP` and spin tracking are rejected. Omit
+`SINGLEGAP` events, positive `EKINSTOP`, spin tracking and collective element
+interactions such as [`BEAMBEAM`](elements.qmd#beambeam) are rejected. Use
+`LF2` for the supported beam-beam workflow. Omit
 `RUN.SCFIELDUPDATE`: explicitly setting it is rejected for this mover, since
 it selects the LF2 solve point. A particle with remaining duration
 $\Delta t_p$ in a step starting at $t_n$ samples the external fields at
