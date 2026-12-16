@@ -3,7 +3,7 @@ title: "Build Configuration"
 description: "Complete reference for the user-facing OPALX CMake selectors, feature toggles, and dependency controls."
 audience: developer
 status: current
-last-reviewed: "2026-10-24"
+last-reviewed: "2026-12-16"
 ---
 
 Pass configuration values to CMake with `-D<NAME>=<VALUE>`. For example:
@@ -56,7 +56,6 @@ environment.
 | `OPALX_ENABLE_UNIT_TESTS` | `OFF` | Build the GoogleTest unit-test targets, including the TPS regression suite. |
 | `OPALX_BUILD_DOCS` | `OFF` | Require Doxygen and provide the `opalx_docs` and focused `tps_docs` API-documentation targets. |
 | `OPALX_ENABLE_EXAMPLES` | `OFF` | Build the example module. |
-| `OPALX_ENABLE_TESTS` | `OFF` | Build integration tests from the test directory. |
 | `OPALX_ENABLE_COVERAGE` | `OFF` | Add coverage instrumentation with a supported GNU or Clang compiler. |
 | `OPALX_ENABLE_SANITIZER` | `OFF` | Enable sanitizer instrumentation for supported debug builds. |
 | `OPALX_ENABLE_NSYS_PROFILER` | `OFF` | Enable NVIDIA Nsight Systems integration. This is valid only with `PLATFORMS=CUDA`. |
