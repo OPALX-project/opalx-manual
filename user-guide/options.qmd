@@ -43,6 +43,37 @@ version is advanced. An older code with no newer registered changes, an equal
 code, or a future code passes this check. Passing it does not certify that the
 input is valid or compatible with every release.
 
+## Validate input without tracking {#parse-only-validation}
+
+Run the development executable with `--parse-only`:
+
+```bash
+opalx --parse-only example.in
+```
+
+Validation checks both `IF`/`ELSE` alternatives and every encountered `WHILE`
+body, including inactive and zero-iteration bodies. Unknown commands, invalid
+attributes and malformed expressions in these bodies cause a nonzero exit.
+For example, this input is rejected even though the branch is inactive:
+
+```opal
+IF (FALSE) {
+    REAL x = 1 + ;
+}
+```
+
+Inactive bodies are checked in isolated definition scopes. Their assignments
+and options do not change the selected path, runtime expressions are not
+evaluated, and their `CALL` files are not opened. `TRACK` commands retain their
+own grammar and require `ENDTRACK`; checking a body cannot close an active
+tracking block or consume statements from the containing file.
+
+The selected path still processes includes, options, macros and finite loops
+for input expansion. Macro templates are checked when instantiated. Simulation
+and output commands are skipped; syntax success does not validate field maps,
+particle files or the physical model. Normal simulation execution continues
+to skip inactive branches.
+
 ## Command-line logging
 
 Pass `--info N` after the input file to show messages through level `N`:
