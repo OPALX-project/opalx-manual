@@ -68,20 +68,22 @@ Daniel Winklehner (MIT); Michail Zampetakis (PSI)
 ```{=html}
 <div class="news-ticker" role="region" aria-label="Latest news" aria-roledescription="carousel">
 <div class="news-slides">
-<article class="news-strip news-slide" aria-labelledby="news-release-110-title" aria-roledescription="slide" aria-label="1 of 4">
+<article class="news-strip news-slide" aria-labelledby="news-release-120-title" aria-roledescription="slide" aria-label="1 of 4">
+  <div class="news-release-badge" aria-hidden="true"><span>OPALX</span><strong>V 1.2.0</strong></div>
+  <div class="news-copy">
+    <p class="news-kicker">Release news · <time datetime="2026-12-17">17 December 2026</time></p>
+    <h3 id="news-release-120-title">OPALX 1.2.0 released 17.12.2026 <span role="img" aria-label="Christmas tree">🎄</span></h3>
+    <p>Colliding beams, axisymmetric r–z space charge, TPS-based maps, and the first MATCH capabilities.</p>
+    <a class="news-watch" href="https://github.com/OPALX-project/OPALX/releases/tag/OPALX-1.2.0">Read the release notes <span aria-hidden="true">↗</span></a>
+  </div>
+</article>
+<article class="news-strip news-slide" aria-labelledby="news-release-110-title" aria-roledescription="slide" aria-label="2 of 4" hidden>
   <div class="news-release-badge" aria-hidden="true"><span>OPALX</span><strong>V 1.1.0</strong></div>
   <div class="news-copy">
     <p class="news-kicker">Release news · <time datetime="2026-11-15">15 November 2026</time></p>
     <h3 id="news-release-110-title">OPALX 1.1.0 released 15.11.2026</h3>
     <p>New FFA and cyclotron capabilities, faster space-charge calculations, bunch-train support, and temperature diagnostics.</p>
     <a class="news-watch" href="https://github.com/OPALX-project/OPALX/releases/tag/OPALX-1.1.0">Read the release notes <span aria-hidden="true">↗</span></a>
-  </div>
-</article>
-<article class="news-strip news-slide" aria-labelledby="news-release-title" aria-roledescription="slide" aria-label="2 of 4" hidden>
-  <div class="news-release-badge" aria-hidden="true"><span>OPALX</span><strong>V 1.0.0</strong></div>
-  <div class="news-copy">
-    <p class="news-kicker">Release news · <time datetime="2026-11-01">1 November 2026</time></p>
-    <h3 id="news-release-title">OPALX 1.0.0 released 1.11.2026</h3>
   </div>
 </article>
 <article class="news-strip news-slide" aria-labelledby="news-mue4-title" aria-roledescription="slide" aria-label="3 of 4" hidden>
