@@ -8,7 +8,7 @@ for (const width of [1440, 390]) {
     await page.getByRole('button', { name: 'Next news item' }).click();
     await page.getByRole('button', { name: 'Next news item' }).click();
     const strip = page.locator('.news-slide').nth(2);
-    await expect(page.locator('.news-slide').first()).toContainText('OPALX 1.1.0 released 15.11.2026');
+    await expect(page.locator('.news-slide').first()).toContainText('OPALX 1.2.0 released 17.12.2026');
     await expect(strip).toBeVisible();
     expect(await page.evaluate(() => {
       const logos = document.querySelector('.institution-grid');
@@ -67,9 +67,9 @@ test('release-first ticker cycles all four items every three seconds, with pause
   const slides = page.locator('.news-slide');
   await expect(slides).toHaveCount(4);
   await expect(slides.nth(0)).toBeVisible();
-  await expect(slides.nth(0)).toContainText('OPALX 1.1.0 released 15.11.2026');
-  await expect(slides.nth(0)).toContainText('New FFA and cyclotron capabilities, faster space-charge calculations, bunch-train support, and temperature diagnostics.');
-  await expect(slides.nth(0).getByRole('link', { name: 'Read the release notes' })).toHaveAttribute('href', 'https://github.com/OPALX-project/OPALX/releases/tag/OPALX-1.1.0');
+  await expect(slides.nth(0)).toContainText('OPALX 1.2.0 released 17.12.2026');
+  await expect(slides.nth(0)).toContainText('Colliding beams, axisymmetric r–z space charge, TPS-based maps, and the first MATCH capabilities.');
+  await expect(slides.nth(0).getByRole('link', { name: 'Read the release notes' })).toHaveAttribute('href', 'https://github.com/OPALX-project/OPALX/releases/tag/OPALX-1.2.0');
   await page.locator('.news-ticker').hover();
   for (let i = 1; i <= 4; i++) {
     await page.clock.fastForward(3100);
@@ -77,7 +77,7 @@ test('release-first ticker cycles all four items every three seconds, with pause
     await expect(page.locator('[data-news-position]')).toHaveText(`${i % 4 + 1} / 4`);
     await expect(page.locator('#latest-changes-list')).toBeVisible();
   }
-  await expect(slides.nth(1)).toContainText('OPALX 1.0.0 released 1.11.2026');
+  await expect(slides.nth(1)).toContainText('OPALX 1.1.0 released 15.11.2026');
   await expect(slides.nth(2)).toContainText('PSI MuE4');
   await expect(slides.nth(3).getByRole('link', { name: 'Read the paper', includeHidden: true })).toHaveAttribute('href', 'https://arxiv.org/abs/2611.00124');
   await page.getByRole('button', { name: 'Pause news', exact: true }).click();
