@@ -3,7 +3,7 @@ title: "FFA26 School Melbourne"
 description: "Prepare for the Melbourne FFA26 School and explore three scaling FFA rings with OPALX and its native closed-orbit finder."
 audience: user
 status: current
-last-reviewed: "2026-11-21"
+last-reviewed: "2026-12-18"
 number-sections: false
 ---
 
@@ -17,7 +17,7 @@ number-sections: false
 
 ## Course material
 
-[Download the FFA26 School Melbourne course ZIP]({{< meta documents-media-base-url >}}/tutorials/2026/ffa/2026-11-17-ffa26-melbourne.zip?download=1)
+[Download the FFA26 School Melbourne course ZIP for OPALX 1.2.0]({{< meta documents-media-base-url >}}/tutorials/2026/ffa/2026-12-18-ffa26-melbourne-opalx-1.2.0.zip?download=1)
 
 Extract the ZIP into a directory of your choice. It contains two notebooks,
 Python helpers and OPALX input files in the following layout:
@@ -54,7 +54,7 @@ Start Docker, check that it runs, and download the CPU image:
 
 ```bash
 docker run --rm hello-world
-docker pull ghcr.io/opalx-project/opalx:cpu
+docker pull ghcr.io/opalx-project/opalx:1.2.0-cpu
 ```
 
 Use Python 3.10 or newer and create a virtual environment:
@@ -78,7 +78,7 @@ Leave the setup cell in Docker mode:
 
 ```python
 BACKEND = "docker"
-IMAGE = "ghcr.io/opalx-project/opalx:cpu"
+IMAGE = "ghcr.io/opalx-project/opalx:1.2.0-cpu"
 EXECUTABLE = None
 ```
 
@@ -114,11 +114,9 @@ part; Python reads and plots those results rather than estimating tunes
 externally. The reference circle used to place magnets is not the closed orbit.
 Each input supplies its own validated numerical settings.
 
-All three core single-particle lessons have completed closed-orbit and tracking
-runs on the Mac's native CPU build and the Docker ARM64 image, with full tunes
-agreeing within `2e-9`. The fourfold section plots can alias the apparent
-oscillation: read the full tune from COF rather than counting the slow plotted
-wave.
+All three lessons in this archive completed closed-orbit and tracking runs on
+a native OPALX 1.2.0 Mac build. In the fourfold ring, section sampling can alias
+the apparent oscillation. Use the full tune reported by COF.
 
 The notebook writes each experiment into a fresh directory under `opalx/runs/`.
 Its newly generated `orbit.json` supplies the closed state for tracking;
