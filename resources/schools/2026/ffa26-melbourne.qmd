@@ -114,9 +114,10 @@ part; Python reads and plots those results rather than estimating tunes
 externally. The reference circle used to place magnets is not the closed orbit.
 Each input supplies its own validated numerical settings.
 
-All three lessons in this archive completed closed-orbit and tracking runs on
-a native OPALX 1.2.0 Mac build. In the fourfold ring, section sampling can alias
-the apparent oscillation. Use the full tune reported by COF.
+Both notebooks ran successfully on the Mac with the OPALX 1.2.0 Docker image.
+
+In the fourfold ring, section sampling can alias the apparent oscillation.
+Use the full tune reported by COF.
 
 The notebook writes each experiment into a fresh directory under `opalx/runs/`.
 Its newly generated `orbit.json` supplies the closed state for tracking;
