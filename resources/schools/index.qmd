@@ -3,7 +3,7 @@ title: "OPALX School Archive"
 description: "Searchable archive of unnumbered OPALX school and workshop pages."
 audience: user
 status: current
-last-reviewed: "2026-11-17"
+last-reviewed: "2026-12-29"
 number-sections: false
 ---
 
@@ -11,9 +11,19 @@ number-sections: false
 
 [Return to the manual's Schools catalog](../schools.html)
 
-School detail pages are grouped by year and rendered separately from the
-numbered manual. Use the archive search to find course descriptions and
-preparation instructions.
+Each school page includes the course ZIP and instructions for running
+Jupyter locally with OPALX 1.2.0 in Docker. Extract each course into a
+separate directory to keep its `opalx/` folder and Python helpers together.
+
+## 2027
+
+::: {.table-responsive .school-catalog-table}
+
+| School | Location | Material |
+|---|---|---|
+| [PSI Accelerator School](2027/psi-accelerator-school.qmd){.text-nowrap} | PSI, Switzerland | One worked notebook on the PSI Ring cyclotron and SwissFEL injector |
+
+:::
 
 ## 2026
 
@@ -21,7 +31,7 @@ preparation instructions.
 
 | School | Location | Material |
 |---|---|---|
-| [FFA26 School Melbourne](2026/ffa26-melbourne.qmd){.text-nowrap} | Melbourne, Australia | Course ZIP: notebook, Python helpers and native inputs |
+| [FFA26 School Melbourne](2026/ffa26-melbourne.qmd){.text-nowrap} | Melbourne, Australia | Two notebooks on closed orbits, tunes and scaling FFA lattice design |
 
 :::
 

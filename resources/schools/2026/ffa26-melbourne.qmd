@@ -3,7 +3,7 @@ title: "FFA26 School Melbourne"
 description: "Prepare for the Melbourne FFA26 School and explore three scaling FFA rings with OPALX and its native closed-orbit finder."
 audience: user
 status: current
-last-reviewed: "2026-12-18"
+last-reviewed: "2026-12-29"
 number-sections: false
 ---
 
@@ -19,8 +19,9 @@ number-sections: false
 
 [Download the FFA26 School Melbourne course ZIP for OPALX 1.2.0]({{< meta documents-media-base-url >}}/tutorials/2026/ffa/2026-12-18-ffa26-melbourne-opalx-1.2.0.zip?download=1)
 
-Extract the ZIP into a directory of your choice. It contains two notebooks,
-Python helpers and OPALX input files in the following layout:
+Extract the ZIP into its own directory. Start with `FFA26_OPALX.ipynb` for
+the three guided ring comparisons. Use the second notebook to change the
+magnet layout and test your own design.
 
 ```text
 opalx/
@@ -119,15 +120,28 @@ Both notebooks ran successfully on the Mac with the OPALX 1.2.0 Docker image.
 In the fourfold ring, section sampling can alias the apparent oscillation.
 Use the full tune reported by COF.
 
-The notebook writes each experiment into a fresh directory under `opalx/runs/`.
+The main notebook writes each experiment into a fresh directory under `opalx/runs/`.
 Its newly generated `orbit.json` supplies the closed state for tracking;
 standalone JSON snapshots are not loaded. Keep generated results local and
 restart the kernel before beginning a fresh session.
 
+## Design a scaling FFA lattice
+
+Open `FFA26_play_with_scaling_ffa.ipynb` in a fresh working directory.
+It writes the 16-cell lattice input and replaces files such as `orbit.json`
+and `PROBE1_CO.loss` in that directory. Start with the supplied lattice,
+then set the spiral angle to zero. Can you recover a stable orbit by
+adjusting the magnet strengths?
+
+The first Docker run cell sets `DOCKER` to the Docker Desktop executable on
+macOS. If your installation differs, check that `shutil.which("docker")`
+returns a path in the notebook, then use `DOCKER = shutil.which("docker")`
+in that cell. The tracking cell reuses the same setting.
+
 ## Optional native execution
 
 For an existing OPALX executable with native scaling-FFA COF and full-tune
-support, explicitly change the setup cell:
+support, change the setup cell in `FFA26_OPALX.ipynb`.
 
 ```python
 BACKEND = "native"

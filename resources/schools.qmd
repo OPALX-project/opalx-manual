@@ -3,15 +3,25 @@ title: "Schools"
 description: "Year-sorted catalog of OPALX schools, workshop notebooks, and preparation material."
 audience: user
 status: current
-last-reviewed: "2026-11-17"
+last-reviewed: "2026-12-29"
 ---
 
 ::: {.feature-opalx}
 
-Find OPALX school and workshop material here, grouped by year. Each entry opens
-an unnumbered page with preparation instructions, a course outline, and links
-to the source material. Individual schools stay outside the numbered manual,
-following the [Presentations and Reports](presentations-reports.qmd) catalog.
+Choose a school for the course ZIP, setup instructions and exercises. Both
+courses run Jupyter locally and OPALX 1.2.0 in Docker. Extract the ZIPs into
+separate directories. Each creates an `opalx/` folder with its own Python
+helpers.
+
+## 2027 {#schools-2027 .unnumbered}
+
+::: {.table-responsive .school-catalog-table}
+
+| School | Location | Material |
+|---|---|---|
+| [PSI Accelerator School](schools/2027/psi-accelerator-school.html){.text-nowrap} | PSI, Switzerland | One worked notebook on the PSI Ring cyclotron and SwissFEL injector |
+
+:::
 
 ## 2026 {#schools-2026 .unnumbered}
 
@@ -19,7 +29,7 @@ following the [Presentations and Reports](presentations-reports.qmd) catalog.
 
 | School | Location | Material |
 |---|---|---|
-| [FFA26 School Melbourne](schools/2026/ffa26-melbourne.html){.text-nowrap} | Melbourne, Australia | Course ZIP: notebook, Python helpers and native inputs |
+| [FFA26 School Melbourne](schools/2026/ffa26-melbourne.html){.text-nowrap} | Melbourne, Australia | Two notebooks on closed orbits, tunes and scaling FFA lattice design |
 
 :::
 

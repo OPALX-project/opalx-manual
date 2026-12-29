@@ -1,0 +1,92 @@
+---
+title: "PSI Accelerator School 2027"
+description: "Track protons in the PSI Ring cyclotron and test Ferrario matching in the SwissFEL injector with a worked OPALX 1.2.0 notebook."
+audience: user
+status: current
+last-reviewed: "2026-12-29"
+number-sections: false
+---
+
+::: {.feature-opalx}
+
+[Return to the Schools catalog](../../schools.html)
+
+[Download the PSI 2027 course ZIP for OPALX 1.2.0]({{< meta documents-media-base-url >}}/tutorials/2027/psi/2027-psi-opalx-1.2.0.zip?download=1)
+
+How much can a single probe tell you about a circulating bunch? Does a
+beam waist at the first booster imply a matched injector? The two labs in
+`PSI27_OPALX.ipynb` use simulated measurements to answer these questions.
+The notebook includes worked examples and saved plots.
+
+## Prepare before the school
+
+Use Python 3.11 or 3.12 and a running [Docker installation](../../../getting-started/index.html#run-with-docker).
+Jupyter runs locally and Docker runs OPALX. Extract the ZIP into its own
+directory and keep the Python helpers, input templates and field maps
+together. From the extracted `opalx/` directory, run these commands on
+macOS, Linux or Windows with Docker integration in WSL 2.
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+docker pull ghcr.io/opalx-project/opalx:1.2.0-cpu
+python pyfiles/test_school.py
+jupyter lab PSI27_OPALX.ipynb
+```
+
+Run the setup cell once, then choose either lab and run its cells in
+order. Allow at least 300 MB of free space for a complete run. Each
+session keeps its inputs, logs and results under `runs/`.
+
+## PSI Ring cyclotron
+
+1. **Track one proton.** Follow a 72 MeV proton through eight sectors
+   without RF acceleration. Check kinetic energy conservation and the
+   radial offset at the return crossing. Halve the time step and compare.
+2. **Measure the tunes.** Use two fixed-energy rays to find the radial and
+   vertical peaks in the Lomb–Scargle spectra. Increase the record from
+   40 to 80 nominal turns. Compare each peak shift with the frequency
+   spacing in the [spectral tune files](../../../reference/file-formats.html#spectral-tune-files).
+3. **Switch on space charge.** Track the same 2,048 macroparticles at
+   2 mA with the field solver set first to `NONE`, then to `OPEN`.
+   Compare the transverse envelopes at equal times.
+4. **Read the radial probe.** The passive [`PROBE`](../../../user-guide/elements.html#probe)
+   records each crossing in `hits.loss` and leaves the proton in the beam.
+   Check the crossing count against `hits.hist` and the mean radius against
+   `hits.peaks`. How does the width change when you halve the current?
+
+## SwissFEL injector
+
+Track a 28 pC bunch from the cathode to 13 m. Compare the original optics,
+a weaker gun solenoid and a third case that also moves and retunes the
+first booster solenoid, S1. Set `workers = 1` to run the cases sequentially.
+
+At the entrance to the first travelling-wave section (TW1, 3.56 m), test
+the [Ferrario matching conditions](https://arxiv.org/abs/physics/0007044).
+Look for a laminar waist coincident with a local maximum of the projected
+normalized emittance. Use three checks to assess the proposed settings.
+
+- **Envelope and emittance.** Fit the incoming horizontal and vertical
+  slopes separately. Check the curvature and compare the emittance just
+  before, at and after TW1. Look for a downstream minimum in the booster.
+- **Particle and slice diagnostics.** Reconstruct transverse and longitudinal
+  phase space from the HDF5 snapshots. Plot the current profile and compare
+  slice emittance and energy spread with the projected values. Check the
+  transmitted charge, centroids, bunch length and mean energy against the
+  OPALX statistics.
+- **Acceleration and focusing.** Compare the effective TW1 gradient from
+  the energy gain with the invariant-envelope estimate. Vary the S1 field
+  and verify both slopes in a short run to 3.8 m. Set `adjust = False` to
+  skip the two short runs.
+
+With the supplied settings, the modified optics bring the beam closer to
+a waist at TW1 while the emittance is still falling. The required entrance
+maximum is missing. The short runs test the waist only. Use the 13 m runs
+to assess the downstream emittance.
+
+The small particle samples and open 16³ grids are intended for comparing
+trends. Check sensitivity to particle count, mesh and time step before
+drawing quantitative conclusions. The S1 relocation is hypothetical.
+
+:::
