@@ -620,14 +620,64 @@ TW1: TRAVELINGWAVE,
 | `VOLT`, `DVOLT` | unset | MV/m | Nominal field-map amplitude and additive error. |
 | `FREQ` | unset | MHz | RF frequency converted internally to angular frequency. |
 | `LAG`, `DLAG` | unset | rad | Nominal phase and additive phase error. |
-| `FMAPFN` | unset | path | Required traveling-wave field map. It must be an `Astra1DDynamic` map whose $z$ range starts at 0. |
+| `FMAPFN` | unset | path | Field map starting at $z=0$. Supply an `Astra1DDynamic` file for Fourier reconstruction or the original ASTRA TW table for native reconstruction. |
+| `RECONSTRUCTION` | `"FOURIER"` | choice | Select `"ASTRA"` for native table interpolation with `RADIALEXPANSION="LINEAR"`. |
+| `ASTRASMOOTH` | `0` | passes | Nonnegative integer. Use a positive value only with `RECONSTRUCTION="ASTRA"` to match the corresponding ASTRA `C_Smooth`. |
 | `FAST` | `TRUE` | Boolean | Parsed but not used. |
 | `APVETO` | `FALSE` | Boolean | Excludes the structure from automatic phase optimization when true. |
 | `NUMCELLS` | unset | cells | Number of cells, converted from real input to an integer. Use a positive integer. |
 | `MODE` | `1/3` | turns | RF phase advance between neighboring cells, expressed as a fraction of $2\pi$. |
+| `RADIALEXPANSION` | `"CUBIC"` | choice | Transverse field order on the one-dimensional RF map. Select `"LINEAR"` for the ASTRA-compatible near-axis truncation. |
 | `DESIGNENERGY` | `-1` | MeV | [Positive autophaser target exit kinetic energy; negative disables the target. Traveling-wave target-energy tuning is incomplete; do not rely on it to set a consistent field amplitude throughout the structure.]{#ug-12-21} |
 
 : {tbl-colwidths="[20, 12, 15, 53]"}
+
+The radial expansion is selectable in builds with the post-1.2.0 extension.
+The default retains the $r^2$ correction to $E_z$ and the $r^3$ terms in
+$E_r$ and $B_\phi$. With `RADIALEXPANSION="LINEAR"`, the fields for
+$E_0(z,t)=E_z(0,z,t)$ are
+
+$$
+E_z=E_0,\qquad E_r=-\frac{r}{2}\,\partial_z E_0,\qquad
+B_\phi=\frac{r}{2c^2}\,\partial_t E_0 .
+$$
+
+The setting applies to the entrance, repeated cells and exit of this element.
+Other elements may reuse the same map with a different order. Both orders
+preserve the on-axis field and use the same interpolation and phase conventions.
+The linear option matches the radial order only. It is intended for comparisons
+near the axis, where higher powers of the radius can be neglected.
+
+**Native ASTRA tables.** In builds with this extension, set
+`RECONSTRUCTION="ASTRA"` and `RADIALEXPANSION="LINEAR"` together. Use the
+original ASCII table with header `a b 1 3` followed by at least five strictly
+increasing $z$ values in metres, each paired with a field amplitude. Start
+at $z=0$ and include at least one sample beyond $b$. The
+period markers $0<a<b$ must coincide with interior samples. Use `MODE=1/3`
+and `NUMCELLS=3*n+1` for $n$ complete periods of length $b-a$. For example,
+84 repeating cells require `NUMCELLS=85`. Place the start of the periodic
+body at the original ASTRA `C_pos` plus $a$. The entrance extends $a$ metres
+upstream. After the last period the exit uses the samples beyond $b$.
+
+Each smoothing pass replaces interior values by linear interpolation between
+their neighbours, leaving both endpoints fixed. OPALX normalizes the result
+to unit peak magnitude. It averages adjacent interval slopes at interior
+knots, including both period markers. At each table end a quadratic fit to
+the four nearest interval slopes supplies the missing slope. Inside the body
+it forms the second RF quadrature by shifting the amplitude and derivative
+tables by one cell, using the transit phase $2\pi f(b-a)/(3c)$. It then
+interpolates both tables linearly at the particle. The slope table supplies
+$\partial_z E_0$ in the radial field formula. Entrance and exit use only
+the unshifted tables. The Fourier and native options can therefore give
+different radial fields even at the same radial order.
+
+The [SwissFEL example](../getting-started/worked-inputs.qmd#example-swissfel)
+uses the original S-band table with `ASTRASMOOTH=0`. Its entrance is
+49.980314 mm long. For the first structure, add 0.049980314 m to
+the map origin at 3.560 m to obtain `ELEMEDGE=3.609980314`. This
+places the entrance and the first periodic cell at their physical
+locations. The overlapping solenoids keep their own coordinates.
+The gun and all solenoids use the default Fourier reconstruction.
 
 Use a regression-matched map, cell count, and mode as one consistent set. As
 [with `RFCAVITY`, use `APVETO=TRUE` to preserve this element's prescribed phase, including advancement to `TRACK.ZSTART`. `AUTOPHASE=0` disables the normal search but is not honored during that initial advancement.]{#ug-12-22}

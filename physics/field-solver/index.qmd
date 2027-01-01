@@ -188,10 +188,38 @@ opposite-sign images enforce one grounded plane. Centre differences and linear
 interpolation reconstruct the fields. Charge-sum conservation does not by itself
 establish field convergence, vanishing particle self-force or energy conservation.
 
-The lab transverse electric field is boosted by $\gamma$, the axial electric
-field is unchanged, and $\mathbf B=(\beta/c)\hat{\mathbf z}\times\mathbf E$ for
-the common axial velocity. MPI distributes target rows in longitudinal slabs;
-source charges and bunch moments use collective reductions.
+MPI distributes target rows in longitudinal slabs. Source charges and bunch
+moments use collective reductions.
+
+::: {.feature-opalx}
+Let $\bar u_z$ be the mean axial momentum in units of $mc$, weighted by
+absolute deposited charge. The boost has $\gamma_s=\sqrt{1+\bar u_z^2}$
+and $\beta_s=\bar u_z/\gamma_s$. It multiplies the radial electric field
+by $\gamma_s$ and leaves the axial component unchanged. Write the total
+lab field as $E_r=E_{r,b}+E_{r,I}$, including the sign of the image charge
+in $E_{r,I}$. The [moving image](#physics-moving-image) reverses velocity,
+so the default mesh field is $cB_\phi=\beta_s(E_{r,b}-E_{r,I})$.
+
+For comparison with the single-velocity cylindrical model in ASTRA,
+[`ASTRA_IMAGE_BPHI=TRUE`](../../user-guide/field-solver/index.qmd#solver-axisymmetric)
+sets $cB_\phi=\beta_s E_r$ after interpolation
+while the cathode plane is active. The imposed $E_r=0$ at the plane then
+also gives $B_\phi=0$. Away from the boundary interpolation layer, the
+radial image force on a particle with axial velocity $\beta_z c$ follows
+from $F_r=q(E_r-\beta_z cB_\phi)$,
+
+$$
+F_{r,I}=qE_{r,I}
+\begin{cases}
+1+\beta_z\beta_s & \text{default},\\
+1-\beta_z\beta_s & \text{ASTRA comparison}.
+\end{cases}
+$$
+
+The two forces agree at $\beta_z=0$. This switch changes only the magnetic
+field during the image calculation. It leaves the electric solve and the
+emission algorithm unchanged.
+:::
 
 ## FFT2D5 longitudinal fields {#physics-fft2d5-longitudinal}
 
@@ -506,8 +534,9 @@ $$
 $$
 
 Only the sign of $\mathbf B_I$ differs from the real bunch, because
-$\hat{\mathbf w}_b$ enters $\mathbf E$ only quadratically. Without binning,
-$\gamma_b=1$ and $\mathbf B_I=0$.
+$\hat{\mathbf w}_b$ enters $\mathbf E$ only quadratically. In the unbinned
+Cartesian solver, $\gamma_b=1$ and $\mathbf B_I=0$. The
+[axisymmetric solver](#physics-axisymmetric) uses a single bunch boost.
 
 #### Explicit image charges {#physics-explicit-images}
 
@@ -1045,7 +1074,7 @@ claim about every Poisson backend.
 
 RK4 inserts newborns at their physical birth positions before
 the start-of-step self-field update and pushes each over its remaining duration.
-The self-field is held through the four stages. For a particle with remaining
+By default the self-field is held through all four stages. For a particle with remaining
 step duration $\Delta t_p$, external fields are sampled at
 
 $$
@@ -1060,6 +1089,24 @@ shortened emission push without claiming fourth-order collective accuracy or
 fourth-order accuracy for fractional steps. RK4 with `TYPE=P3M` requires a fully
 populated bunch: the short-range pair force does not apply fractional source
 charge during emission. See the [tracking restrictions](../../user-guide/tracking.qmd#collective-rk4).
+
+::: {.feature-opalx}
+With `RK4_STAGE_SOLVES=TRUE`, the axisymmetric solver deposits $q_p w_p$
+at the current particle positions at each stage. It recomputes the
+fields for the two distinct midpoint states even though both have
+$c_i=1/2$. For a cathode fixed at $z_c$ (`R0Z` in metres), a source
+at $z_{p,i}$ has its image at $2z_c-z_{p,i}$. The image cutoff uses
+the global step index. For a fully emitted bunch, classical RK4 has
+fourth-order temporal accuracy if the discretized force is smooth.
+Mesh crossings and the different clocks of fractional births can
+reduce the observed order.
+
+The [SwissFEL example](../../getting-started/worked-inputs.qmd#example-swissfel)
+keeps four solves per step after the cathode cutoff. Each
+eligible step requires four sets of global moment and charge reductions.
+MPI distributes the longitudinal mesh across ranks. All ranks use the
+same stage-dependent axial boost, with no velocity bins.
+:::
 
 ## Numerical accuracy and convergence {#numerical-accuracy-convergence}
 

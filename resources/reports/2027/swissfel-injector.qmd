@@ -1,0 +1,40 @@
+---
+title: "The first 15 metres of the SwissFEL injector with OPALX"
+description: "A continuous 200 pC injector calculation and separate ASTRA comparisons for cathode images, travelling waves and focusing."
+audience: physics
+status: experimental
+last-reviewed: "2027-01-01"
+number-sections: false
+---
+
+[Presentations and Reports](../../presentations-reports.html) ·
+[SwissFEL worked input](../../../getting-started/worked-inputs.html#example-swissfel)
+
+[Read the four-page paper (PDF)]({{< meta documents-base-url >}}/reports/2027/swissfel/2027-01-01-swissfel-injector.pdf?raw=1) ·
+[LaTeX and figure data (ZIP)]({{< meta documents-base-url >}}/prs/721/2027-01-01-swissfel-source.zip?raw=1)
+
+## Continuous injector calculation
+
+A development build of OPALX tracked 10,000 macroparticles from emission to
+15 m. All particles reached the end. The predicted horizontal and vertical
+rms sizes were 163 and 234 µm. The corresponding projected normalized
+emittances were 0.332 and 0.340 mm mrad. The paper explains the fixed
+cathode, the magnetic image convention and the change from 1 ps to 10 ps.
+
+## What the comparisons establish
+
+Both OPALX rows in Table 2 use the same axial field samples and
+`RADIALEXPANSION="LINEAR"` on each
+[`TRAVELINGWAVE` element](../../../user-guide/elements.html#travelingwave).
+With `RECONSTRUCTION="FOURIER"`, OPALX differentiates a Fourier series.
+With `RECONSTRUCTION="ASTRA"` and `ASTRASMOOTH=0`, it interpolates the
+nodal slopes. Period boundaries and phase search also affect the comparison.
+With space charge off, the second configuration brought both exit sizes
+within 0.43% of ASTRA.
+
+In a separate test with space charge on and images off, both codes started
+with the same post-gun distribution. At 15 m OPALX predicted sizes 2.88% and 3.86%
+smaller than ASTRA. The waist position was sensitive to gun-solenoid
+strength. These controls measure code agreement under their respective
+conditions. They leave the absolute accuracy of the continuous calculation
+open.

@@ -15,6 +15,12 @@ The detail pages are deliberately outside the numbered book structure. Adding
 reports therefore does not expand the manual sidebar, renumber its chapters,
 or add an unbounded archive to the downloadable PDF.
 
+## 2027 {#reports-2027 .unnumbered}
+
+| Date | Entry | Kind | Status |
+|---|---|---|---|
+| 2027-01-01 | [The first 15 metres of the SwissFEL injector with OPALX](reports/2027/swissfel-injector.html) | Beam dynamics | Experimental |
+
 ## 2026 {#reports-2026 .unnumbered}
 
 | Date | Entry | Kind | Status |

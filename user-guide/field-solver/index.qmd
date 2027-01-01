@@ -384,7 +384,12 @@ strongly off-axis transport and resolved azimuthal structure require another
 model. `RUN` rejects this solver on a `RING`.
 
 Define `NR` and `NZ` explicitly as positive integer radial and longitudinal cell
-counts. For multiple MPI ranks, use at least one longitudinal cell per rank and
+counts. Leave `BINS=NONE` at its default. The axisymmetric solver uses one
+axial boost for all particles and rejects a named `BINNING` object, even
+with `MAXBINS=1`. The longitudinal cells resolve the charge distribution
+in space. They do not group particles by energy or velocity.
+
+For multiple MPI ranks, use at least one longitudinal cell per rank and
 `PARFFTX=FALSE, PARFFTY=FALSE, PARFFTZ=TRUE`.
 
 ```opal
@@ -407,11 +412,35 @@ active throughout tracking; a positive value limits them by the global step
 index. Keep `ZEROFACEPLANEDUMP=0`. The interpolated tangential electric field
 vanishes at the active plane even when it lies inside a mesh cell.
 
+For comparisons with ASTRA's cylindrical solver, set `ASTRA_IMAGE_BPHI=TRUE`
+on this `FIELDSOLVER` with either cathode option above. By default OPALX
+reverses the image velocity. Enabling the switch computes the azimuthal
+magnetic field from the total radial electric field at each particle, so
+both vanish at the plane. It leaves the electric field calculation, emission
+timing and image cutoff unchanged. The switch has no effect after the cutoff.
+See the [force equations](../../physics/field-solver/index.qmd#physics-axisymmetric).
+
 A particle born exactly at a step endpoint enters the source bounds and charge
 on the next step. Binning, Cartesian boundary/Green-function controls, P3M and
 FFT2D5-specific attributes are not supported. Refine `NR`, `NZ`, timestep and
 particle count for each application; the example is a configuration fragment,
 not a converged injector calculation.
+
+::: {.feature-opalx}
+With `TIMEINTEGRATOR="RK4"`, set `RK4_STAGE_SOLVES=TRUE` on the
+`AXISYMMETRIC` solver to recompute space charge at all four stages of
+each eligible step, during and after emission. The default
+`RK4_STAGE_SOLVES=FALSE` keeps one field update per eligible step.
+Keep `REUSE_FIELDS=FALSE`.
+A fresh solve at each stage supports both free space and a fixed
+cathode with either magnetic image convention.
+
+In the [SwissFEL worked example](../../getting-started/worked-inputs.qmd#example-swissfel),
+`ZEROFACE_MAXSTEPS=631` counts tracking steps, even with four solves
+per step. The same field solver continues in free space after the cutoff.
+The example requires a development build with the two R–Z options
+`RK4_STAGE_SOLVES` and `ASTRA_IMAGE_BPHI`.
+:::
 
 #### Reusing axisymmetric fields {#axisymmetric-reuse}
 
@@ -463,6 +492,8 @@ KV tracking is rejected. Establish time-step and statistical convergence.
 | `TYPE` | required | [`NONE`, `FFT`, `P3M`, `OPEN`, `FFT2D5`, `KV`, `AXISYMMETRIC`]{#ug-18-08} | Selects the backend described above. |
 | `NR` | required for `AXISYMMETRIC` | positive integer | Radial cell count; `NZ` is its required longitudinal cell count. |
 | `MIN_GRID` | `1e-7` m | finite, positive | Minimum bunch-frame longitudinal cell spacing for `AXISYMMETRIC`. |
+| `RK4_STAGE_SOLVES` | `FALSE` | Boolean | Recompute `AXISYMMETRIC` fields at each RK4 stage, keeping any cathode fixed. |
+| `ASTRA_IMAGE_BPHI` | `FALSE` | Boolean | Use the ASTRA comparison rule for the magnetic field. Enabling it requires `AXISYMMETRIC` and a conducting cathode plane. |
 | `REUSE_FIELDS` | `FALSE` | Boolean | Enable eligible post-emission axisymmetric field reuse. |
 | `REUSE_MAXSTEPS` | `8` | positive integer | Maximum tracker-step interval since the last full axisymmetric solve. |
 | `REUSE_MAXTIME` | `24e-12` s | finite, positive | Maximum elapsed tracker step-start time since the last full solve. |
