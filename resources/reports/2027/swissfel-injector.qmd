@@ -23,17 +23,17 @@ cathode, the magnetic image convention and the change from 1 ps to 10 ps.
 
 ## What the comparisons establish
 
-Table 2 uses `RADIALEXPANSION="LINEAR"` on both
-[`TRAVELINGWAVE` elements](../../../user-guide/elements.html#travelingwave)
-in each OPALX calculation. The first row uses `RECONSTRUCTION="FOURIER"`
-with the converted maps. The second uses `RECONSTRUCTION="ASTRA"` and
-`ASTRASMOOTH=0` with the original tables and their period boundaries.
+Both OPALX rows in Table 2 use the same axial field samples and
+`RADIALEXPANSION="LINEAR"` on each
+[`TRAVELINGWAVE` element](../../../user-guide/elements.html#travelingwave).
+With `RECONSTRUCTION="FOURIER"`, OPALX differentiates a Fourier series.
+With `RECONSTRUCTION="ASTRA"` and `ASTRASMOOTH=0`, it interpolates the
+nodal slopes. Period boundaries and phase search also affect the comparison.
 With space charge off, the second configuration brought both exit sizes
 within 0.43% of ASTRA.
 
-In a separate test
-with space charge on and images off, both codes started with the same
-post-gun distribution. At 15 m OPALX predicted sizes 2.88% and 3.86%
+In a separate test with space charge on and images off, both codes started
+with the same post-gun distribution. At 15 m OPALX predicted sizes 2.88% and 3.86%
 smaller than ASTRA. The waist position was sensitive to gun-solenoid
 strength. These controls measure code agreement under their respective
 conditions. They leave the absolute accuracy of the continuous calculation
