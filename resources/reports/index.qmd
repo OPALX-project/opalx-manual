@@ -12,6 +12,12 @@ number-sections: false
 Report detail pages are kept outside the numbered manual and grouped by year.
 Use this archive's search to find titles and text across a growing collection.
 
+## 2027
+
+| Date | Entry | Kind | Status |
+|---|---|---|---|
+| 2027-01-01 | [The first 15 metres of the SwissFEL injector with OPALX](2027/swissfel-injector.qmd) | Beam dynamics | Experimental |
+
 ## 2026
 
 | Date | Entry | Kind | Status |

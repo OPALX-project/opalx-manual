@@ -162,9 +162,22 @@ its placement and misalignment. The field kernels then apply each element's
 support test to individual stage positions. Constant electric-field cavities
 include the entrance plane and exclude the exit plane in their local
 longitudinal interval; centred elements use their own local field extents.
-OPALX gathers the self-field after emission at the start of an eligible step
+By default OPALX gathers the self-field after inserting births at the start of an eligible step
 and holds it through all four stages. This approximation is first order in time,
 even when the smooth external-field transport is fourth order.
+
+::: {.feature-opalx}
+In development builds with `RK4_STAGE_SOLVES`, the
+[axisymmetric solver](field-solver/index.qmd#solver-axisymmetric)
+can recompute the field at the initial state, both midpoint states and
+the final trial state. Set `RK4_STAGE_SOLVES=TRUE` on the field solver.
+The cathode stays fixed in the laboratory. Fractional births retain their
+step weights, so check convergence during emission.
+
+The [SwissFEL input](../getting-started/worked-inputs.qmd#example-swissfel)
+keeps this option enabled after the image cutoff. Particle insertion,
+diagnostics and the image cutoff counter advance once per tracking step.
+:::
 
 Use a straight `LINE` with continuous fields and unpolarized beams. Rings,
 `SINGLEGAP` events, positive `EKINSTOP`, spin tracking and collective element

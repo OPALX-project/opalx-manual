@@ -412,7 +412,8 @@ worked_inputs_page = ROOT / "getting-started/worked-inputs.qmd"
 worked_input_sections = [
   "## Drift without self-fields {#example-drift}",
   "## Autophased RF cavity {#example-rfcavity}",
-  "## Emission with binned open-boundary space charge {#example-space-charge}"
+  "## Emission with binned open-boundary space charge {#example-space-charge}",
+  "## SwissFEL injector with axisymmetric space charge {#example-swissfel}"
 ]
 
 if worked_inputs_page.file?
@@ -430,7 +431,9 @@ if worked_inputs_page.file?
   end
 
   opal_blocks = worked_inputs_text.scan(/^```opal\n(.*?)^```$/m).flatten
-  errors += error("worked-inputs must contain exactly three complete OPAL input blocks") unless opal_blocks.length == 3
+  unless opal_blocks.length == worked_input_sections.length
+    errors += error("worked-inputs needs one complete OPAL input block per example")
+  end
   opal_blocks.each_with_index do |block, index|
     errors += error("worked input #{index + 1} contains an ellipsis") if block.include?("...")
     %w[FIELDSOLVER DISTRIBUTION EMISSIONSOURCE EMISSIONSOURCELIST BEAM TRACK RUN ENDTRACK QUIT].each do |statement|
@@ -444,7 +447,11 @@ if worked_inputs_page.file?
     "constant-field space-charge example" => "Gun: CONSTANTEFIELDCAVITY",
     "binned OPEN solver" => "FSOpen: FIELDSOLVER, TYPE=OPEN, BINS=Bins",
     "shifted-Green correction" => "SHIFTED_GREENS_FUNCTION=TRUE",
-    "configurable regression source link" => "meta regression-tests-source-url"
+    "configurable regression source link" => "meta regression-tests-source-url",
+    "SwissFEL input download" => "{{< meta documents-base-url >}}/examples/2027/swissfel/",
+    "SwissFEL axisymmetric solver" => "FS_GUN: FIELDSOLVER, TYPE=AXISYMMETRIC",
+    "SwissFEL timestep change" => "DT={1e-12,1e-11}",
+    "SwissFEL image cutoff" => "ZEROFACE_MAXSTEPS=631"
   }.each do |description, required_text|
     errors += error("worked-inputs is missing #{description}") unless worked_inputs_text.include?(required_text)
   end

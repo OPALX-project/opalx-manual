@@ -1,15 +1,15 @@
 ---
 title: "Worked Input Files"
-description: "Three complete OPALX inputs: a drift, an autophased RF cavity, and binned open-boundary space charge during emission."
+description: "Four OPALX examples cover a drift, an autophased cavity, binned space charge and the SwissFEL injector."
 audience: user
 status: current
 last-reviewed: "2026-10-15"
 ---
 
-The examples below are complete input files: no declarations are omitted from
-their code blocks. They reduce maintained regression configurations to one
-idea at a time. Copy a complete block into a file ending in `.in` and run it as
-shown in [Run a First Simulation](first-simulation.qmd).
+Each example gives a complete OPALX input. Save the code in a file ending
+in `.in` and run it as shown in [Run a First Simulation](first-simulation.qmd).
+For the RF cavity and SwissFEL examples, also download the files linked in
+their sections.
 
 ## Drift without self-fields {#example-drift}
 
@@ -224,12 +224,174 @@ QUIT;
 
 For an electron, the negative `EZ` accelerates motion in $+z$. `ASTRA`
 emission gives each particle a forward thermal momentum with magnitude set by
-`EKIN`. During emission, `BINNING` groups particles by longitudinal gamma;
-OPALX solves each bin in its approximate rest frame and accumulates the
-lab-frame electric and magnetic fields.
+`EKIN`. At each space-charge solve, `BINNING` groups the source particles by
+longitudinal gamma. OPALX solves each bin in its approximate rest frame and
+sums the lab-frame electric and magnetic fields for the entire bunch.
 
 `SHIFTED_GREENS_FUNCTION` adds the image contribution needed for zero
-potential at the cathode plane `R0Z=0`. It requires both `TYPE=OPEN` and named
-binning. The correction stops after 300 global steps; this cutoff and the
-$16^3$ mesh are deliberately small tutorial values and must be converged for a
-production calculation.
+potential at the cathode plane `R0Z=0`. The correction stops after 300 global
+steps. Check convergence with respect to the cutoff and the $16^3$ mesh
+before using this example for a production calculation.
+
+:::: {.feature-opalx}
+
+## SwissFEL injector with axisymmetric space charge {#example-swissfel}
+
+Track a 200 pC electron bunch from the cathode to 15 m in one `RUN`. The
+beam passes through a standing-wave gun, two S-band travelling-wave
+structures, nine solenoids and four quadrupoles.
+
+::: {.callout-important}
+## Required OPALX features
+
+Use a development build with `TRAVELINGWAVE` support for
+`RECONSTRUCTION="ASTRA"` and with the axisymmetric solver options
+`RK4_STAGE_SOLVES` and `ASTRA_IMAGE_BPHI`. The OPALX 1.2.0 release lacks
+these options.
+:::
+
+[Download the SwissFEL input and data (ZIP)]({{< meta documents-base-url >}}/examples/2027/swissfel/2027-01-01-swissfel-injector-200pc.zip?raw=1)
+
+The archive contains the complete input below, `cathode.dat`, four field
+maps, reference results and SHA-256 checksums. Set `OPALX_EXE` to the
+absolute path of the executable. Keep the extracted directory structure
+so OPALX can find the maps.
+
+```bash
+unzip 2027-01-01-swissfel-injector-200pc.zip
+cd swissfel
+shasum -a 256 -c inputs.sha256
+"$OPALX_EXE" --parse-only injector.in
+"$OPALX_EXE" --info 2 injector.in
+```
+
+### How the timestep changes
+
+The first 631 updates use 1 ps, including the 27 emission intervals.
+`ZEROFACE_R0Z=TRUE` places the conducting plane at the cathode.
+`ASTRA_IMAGE_BPHI=TRUE` selects the ASTRA 2D convention for the magnetic
+image field in this comparison. It leaves the electric image unchanged.
+
+At global step index 631, `ZEROFACE_MAXSTEPS` switches off both image
+fields. The timestep increases to 10 ps and the same solver continues
+to compute the bunch self-fields on a $30\times135$ radial–longitudinal
+mesh. `RK4_STAGE_SOLVES=TRUE` recomputes the field at each of the four RK4
+stages whenever space charge is active.
+
+### Complete input
+
+```opal
+// SwissFEL injector, 200 pC. Save statistics at every step.
+OPTION, AUTOPHASE=4, BOUNDPDESTROY=0, ENABLEHDF5=TRUE, ENABLEVTK=FALSE,
+    ASCIIDUMP=FALSE, STATDUMPFREQ=1, PSDUMPFREQ=100, STEPINFOFQ=500,
+    REPARTFREQ=0, CHECKPOINTFREQ=0;
+
+// Standing-wave gun and gun solenoid. RF frequencies in MHz, phases in rad.
+GUN: RFCAVITY, L=0.174982, VOLT=106.85, ELEMEDGE=0.0, TYPE="STANDING",
+    FMAPFN="fieldmaps/SwissFEL_Feb2011.T7",
+    FREQ=2997.912, LAG=(Pi / 180.0) * (-3.0);
+BF: SOLENOID, L=0.3, ELEMEDGE=0.3, KS=0.22050,
+    FMAPFN="fieldmaps/BF_smooth10.T7";
+
+// Both structures use the original one-dimensional travelling-wave table.
+// TW1 is autophased. TW2 uses a fixed absolute phase.
+TW1: TRAVELINGWAVE, RADIALEXPANSION="LINEAR", RECONSTRUCTION="ASTRA",
+    ASTRASMOOTH=0, L=2.80, VOLT=24.21236,
+    FMAPFN="native/TWS_PSI_Sband_ASTRA.dat",
+    ELEMEDGE=3.609980314, NUMCELLS=121, MODE=1/3, FREQ=2997.924,
+    LAG=(Pi / 180.0) * (-0.82000);
+TW2: TRAVELINGWAVE, RADIALEXPANSION="LINEAR", RECONSTRUCTION="ASTRA",
+    ASTRASMOOTH=0, L=2.80, VOLT=25.48670,
+    FMAPFN="native/TWS_PSI_Sband_ASTRA.dat",
+    ELEMEDGE=8.609980314000001, NUMCELLS=121, MODE=1/3, FREQ=2997.924,
+    LAG=1.58905858598546246e+00, APVETO=TRUE;
+
+// Four solenoids overlap each travelling-wave structure.
+S1TW1: SOLENOID, L=1.5, ELEMEDGE=3.53890, KS=0.02060,
+    FMAPFN="fieldmaps/INSB_MSLAC_Bz_NOFRINGE_ASTRA.T7";
+S2TW1: SOLENOID, L=1.5, ELEMEDGE=4.43890, KS=0.02060,
+    FMAPFN="fieldmaps/INSB_MSLAC_Bz_NOFRINGE_ASTRA.T7";
+S3TW1: SOLENOID, L=1.5, ELEMEDGE=5.33890, KS=0.01503,
+    FMAPFN="fieldmaps/INSB_MSLAC_Bz_NOFRINGE_ASTRA.T7";
+S4TW1: SOLENOID, L=1.5, ELEMEDGE=6.23890, KS=0.01262,
+    FMAPFN="fieldmaps/INSB_MSLAC_Bz_NOFRINGE_ASTRA.T7";
+S1TW2: SOLENOID, L=1.5, ELEMEDGE=8.53890, KS=0.03765,
+    FMAPFN="fieldmaps/INSB_MSLAC_Bz_NOFRINGE_ASTRA.T7";
+S2TW2: SOLENOID, L=1.5, ELEMEDGE=9.43890, KS=0.03765,
+    FMAPFN="fieldmaps/INSB_MSLAC_Bz_NOFRINGE_ASTRA.T7";
+S3TW2: SOLENOID, L=1.5, ELEMEDGE=10.33890, KS=0.02781,
+    FMAPFN="fieldmaps/INSB_MSLAC_Bz_NOFRINGE_ASTRA.T7";
+S4TW2: SOLENOID, L=1.5, ELEMEDGE=11.23890, KS=0.02781,
+    FMAPFN="fieldmaps/INSB_MSLAC_Bz_NOFRINGE_ASTRA.T7";
+
+// Reference momentum in GeV/c for the downstream quadrupole gradients.
+REAL P_QUAD=0.157656356;
+Q1: MULTIPOLET, L=0.15, ELEMEDGE=13.340,
+    TP={0, -0.54000 * P_QUAD * 1e9 / 299792458.0},
+    LFRINGE=0.0175, RFRINGE=0.0175, BBLENGTH=0.255,
+    HAPERT=0.2, VAPERT=0.2, MAXFORDER=1;
+Q2: MULTIPOLET, L=0.15, ELEMEDGE=13.790,
+    TP={0, -0.37330 * P_QUAD * 1e9 / 299792458.0},
+    LFRINGE=0.0175, RFRINGE=0.0175, BBLENGTH=0.255,
+    HAPERT=0.2, VAPERT=0.2, MAXFORDER=1;
+Q3: MULTIPOLET, L=0.15, ELEMEDGE=14.240,
+    TP={0, -1.11330 * P_QUAD * 1e9 / 299792458.0},
+    LFRINGE=0.0175, RFRINGE=0.0175, BBLENGTH=0.255,
+    HAPERT=0.2, VAPERT=0.2, MAXFORDER=1;
+Q4: MULTIPOLET, L=0.15, ELEMEDGE=14.790,
+    TP={0, 5.78670 * P_QUAD * 1e9 / 299792458.0},
+    LFRINGE=0.0175, RFRINGE=0.0175, BBLENGTH=0.255,
+    HAPERT=0.2, VAPERT=0.2, MAXFORDER=1;
+
+SWISSFEL: LINE=(GUN, BF, TW1, S1TW1, S2TW1, S3TW1, S4TW1,
+    TW2, S1TW2, S2TW2, S3TW2, S4TW2, Q1, Q2, Q3, Q4);
+
+// Solve at all four RK4 stages. The source sets the image cutoff.
+FS_GUN: FIELDSOLVER, TYPE=AXISYMMETRIC, NR=30, NZ=135, BBOXINCR=5,
+    PARFFTX=FALSE, PARFFTY=FALSE, PARFFTZ=TRUE, REUSE_FIELDS=FALSE,
+    RK4_STAGE_SOLVES=TRUE, ASTRA_IMAGE_BPHI=TRUE;
+
+CAT: DISTRIBUTION, TYPE=EMITTEDFROMFILE, FNAME="cathode.dat",
+    NPARTDIST=10000, EMITTED=TRUE, EMISSIONSTEPS=27, TPULSEFWHM=2.7e-11,
+    SIGMAT=2e-14, CUTOFFLONG=1.1774100225154747;
+SOURCE: EMISSIONSOURCE, DISTRIBUTION=CAT, T0=3.8472972223153348e-13,
+    R0Z=0, ZEROFACE_R0Z=TRUE, ZEROFACE_MAXSTEPS=631;
+SOURCES: EMISSIONSOURCELIST=(SOURCE);
+EB: BEAM, PARTICLE=ELECTRON, CHARGE=-1, PC=4.8693474493410008e-07,
+    NALLOC=10000, BCHARGE=2e-10, SOURCES=SOURCES;
+
+// At step 631 the images expire and the timestep increases to 10 ps.
+// The reference path extends beyond 15 m to bracket the centroid station.
+TRACK, LINE=SWISSFEL, BEAM=EB, TIMEINTEGRATOR="RK4",
+    DT={1e-12,1e-11}, MAXSTEPS={631,10000}, ZSTOP={0.17915,15.025};
+RUN, METHOD=PARALLEL, FIELDSOLVER=FS_GUN;
+ENDTRACK;
+QUIT;
+```
+
+### Check the result at 15 m
+
+`ZSTOP` measures the reference path length. The 25 mm margin provides
+statistics on both sides of the observation point. In `injector.stat`,
+use `ref_z + mean_s` for the bunch centroid in metres. Interpolate each
+quantity to a centroid of 15 m. The supplied `reference-stations.csv`
+uses six neighbouring samples.
+
+| Quantity | Horizontal | Vertical |
+|---|---:|---:|
+| RMS beam size (µm) | 162.83 | 234.39 |
+| Projected normalized emittance (mm mrad) | 0.33194 | 0.34010 |
+
+The reference calculation retained all 10,000 macroparticles. The mean
+kinetic energy was 156.9103 MeV and the rms energy spread was 391.86 keV.
+These values provide a reproducibility check. Convergence of the 10 ps
+timestep in the S-band structures remains untested.
+
+The [four-page SwissFEL study](../resources/reports/2027/swissfel-injector.html)
+explains the magnetic image convention and the separate ASTRA comparisons.
+
+The example saves statistics every step and particle data every 100 steps
+to limit file size. Set `PSDUMPFREQ=1` to reproduce the reference run’s
+particle output frequency.
+
+::::
